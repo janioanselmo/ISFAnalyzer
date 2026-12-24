@@ -68,3 +68,27 @@ def test_period_limits_are_adjustable():
     item = ringdown(300.0, "voltage", freq=100e3)  # 10 µs, below the default 15 µs
     period = crests(item, period_range_us=(5.0, 160.0))["estimated_period_us"].median()
     assert period == pytest.approx(10.0, rel=0.02)
+
+
+def fit(times_us, amplitudes):
+    table = pd.DataFrame(
+        {"peak_id": range(len(times_us)), "tipo": "positivo", "tempo_us": times_us, "amplitude": amplitudes}
+    )
+    return fit_selected_envelope_only(table, list(table["peak_id"]), "Somente máximos", "x")
+
+
+def test_crest_below_zero_is_left_out_instead_of_mirrored():
+    times = np.array([0.0, 33.0, 67.0, 100.0])
+    amplitudes = 300 * np.exp(-times / TAU_US)
+    amplitudes[-1] = -40.0
+    metrics, table = fit(times, amplitudes)
+    assert metrics["tau_us"] == pytest.approx(TAU_US, rel=1e-6)
+    assert (metrics["n_picos_fit"], metrics["cristas_descartadas"], len(table)) == (3, 1, 3)
+    assert min(metrics["fit_points_display_amplitude"]) > 0
+
+
+@pytest.mark.parametrize("amplitudes, discarded", [([100.0, -50.0], 1), ([-100.0, -50.0], 2), ([100.0, 0.0], 1)])
+def test_no_tau_from_fewer_than_two_positive_crests(amplitudes, discarded):
+    metrics, _table = fit([0.0, 33.0], amplitudes)
+    assert np.isnan(metrics["tau_us"])
+    assert metrics["cristas_descartadas"] == discarded

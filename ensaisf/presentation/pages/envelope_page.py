@@ -380,6 +380,7 @@ def render_envelope_page(
         envelope_rows = []
         envelope_metrics_by_file: dict[str, dict] = {}
         envelope_fit_tables: dict[str, pd.DataFrame] = {}
+        discarded_by_file: dict[str, int] = {}
         for ring_item in selected_items:
             name = ring_item["name"]
             selected_ids = selected_peak_ids_for_file(name)
@@ -391,6 +392,8 @@ def render_envelope_page(
                 file_name=name,
             )
             envelope_fit_tables[name] = fit_df
+            if envelope_metrics["cristas_descartadas"]:
+                discarded_by_file[name] = envelope_metrics["cristas_descartadas"]
             if np.isfinite(envelope_metrics.get("tau_us", np.nan)):
                 envelope_metrics["series_color"] = ring_item.get(
                     "series_color_hex",
@@ -398,6 +401,13 @@ def render_envelope_page(
                 )
                 envelope_rows.append(envelope_metrics)
                 envelope_metrics_by_file[name] = envelope_metrics
+
+        if discarded_by_file:
+            st.warning(
+                "Cristas em zero ou abaixo dele ficaram fora do ajuste da envoltória: "
+                + ", ".join(f"{name} ({count})" for name, count in discarded_by_file.items())
+                + ". Confira a linha de base ou selecione cristas positivas."
+            )
 
         if streamlit_image_coordinates is None:
             st.error(

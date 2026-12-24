@@ -264,11 +264,16 @@ def fit_exponential_envelope(
     selected_peak_ids: list[int] | None = None,
     file_name: str = "",
 ) -> tuple[dict, pd.DataFrame]:
-    """Fit |V_peak| = A0 * exp(-(t - t0) / tau) from selected or last peaks."""
+    """Fit V_crest = A0 * exp(-(t - t0) / tau) from selected or last peaks.
+
+    A crest at or below zero has no logarithm and is left out of the fit. It is counted
+    in ``cristas_descartadas``: it usually means that the baseline is not at zero.
+    """
     empty_metrics = {
         "arquivo": file_name,
         "metodo": "sem picos suficientes",
         "n_picos_fit": 0,
+        "cristas_descartadas": 0,
         "t0_us": float("nan"),
         "ultimo_pico_us": float("nan"),
         "a0": float("nan"),
@@ -309,33 +314,18 @@ def fit_exponential_envelope(
     # float above the last selected peaks. For the physical workflow requested
     # here, fit the final upper-envelope from the last selected peak coordinates.
     crest_amplitude = pd.to_numeric(fit_df["amplitude"], errors="coerce").to_numpy(dtype=float)
-    fallback_amplitude = fit_df["abs_amplitude"].to_numpy(dtype=float)
-    positive_reference = fallback_amplitude[np.isfinite(fallback_amplitude) & (fallback_amplitude > 0)]
-    amplitude_floor = float(np.nanmax(positive_reference) * 1e-3) if positive_reference.size else 1e-12
-    amplitude_floor = max(amplitude_floor, 1e-12)
-    fit_amplitude = np.where(
-        np.isfinite(crest_amplitude) & (crest_amplitude > 0),
-        crest_amplitude,
-        fallback_amplitude,
-    )
-    fit_amplitude = np.where(
-        np.isfinite(fit_amplitude) & (fit_amplitude > 0),
-        fit_amplitude,
-        amplitude_floor,
-    )
-    fit_df["fit_amplitude"] = fit_amplitude
-    fit_df["fit_amplitude_source"] = np.where(
-        np.isfinite(crest_amplitude) & (crest_amplitude > 0),
-        "selected upper-crest amplitude",
-        "near-zero crest floor for exponential fit",
-    )
-    fit_df = fit_df[np.isfinite(fit_df["tempo_us"]) & (fit_df["fit_amplitude"] > 0)]
+    fit_df["fit_amplitude"] = crest_amplitude
+    fit_df["fit_amplitude_source"] = "selected upper-crest amplitude"
+    usable = np.isfinite(fit_df["tempo_us"]) & np.isfinite(crest_amplitude) & (crest_amplitude > 0)
+    discarded = int(np.count_nonzero(~usable))
+    fit_df = fit_df[usable]
 
     if len(fit_df) < 2:
         metrics = empty_metrics.copy()
         metrics["arquivo"] = file_name
         metrics["metodo"] = method
         metrics["n_picos_fit"] = int(len(fit_df))
+        metrics["cristas_descartadas"] = discarded
         return metrics, fit_df
 
     t_us = fit_df["tempo_us"].to_numpy(dtype=float)
@@ -385,6 +375,7 @@ def fit_exponential_envelope(
         "arquivo": file_name,
         "metodo": method,
         "n_picos_fit": int(len(fit_df)),
+        "cristas_descartadas": discarded,
         "t0_us": t0_us,
         "ultimo_pico_us": float(t_us[-1]),
         "a0": a0,
@@ -422,6 +413,7 @@ def fit_selected_envelope_only(
             "arquivo": file_name,
             "metodo": "aguardando seleção manual",
             "n_picos_fit": int(len(selected_peak_ids)),
+            "cristas_descartadas": 0,
             "t0_us": float("nan"),
             "ultimo_pico_us": float("nan"),
             "a0": float("nan"),
@@ -438,17 +430,6 @@ def fit_selected_envelope_only(
         selected_df = peak_df[peak_df.get("peak_id", pd.Series(dtype=int)).isin(selected_peak_ids)].copy()
         if not selected_df.empty:
             selected_df["abs_amplitude"] = np.abs(selected_df["amplitude"].astype(float))
-            crest_amp = pd.to_numeric(selected_df["amplitude"], errors="coerce")
-            fit_amp = crest_amp.where(crest_amp > 0, selected_df["abs_amplitude"])
-            positive_ref = fit_amp[np.isfinite(fit_amp) & (fit_amp > 0)]
-            amp_floor = float(positive_ref.max() * 1e-3) if len(positive_ref) else 1e-12
-            amp_floor = max(amp_floor, 1e-12)
-            selected_df["fit_amplitude"] = fit_amp.where(fit_amp > 0, amp_floor)
-            selected_df["fit_amplitude_source"] = np.where(
-                crest_amp > 0,
-                "selected upper-crest amplitude",
-                "near-zero crest floor for exponential fit",
-            )
         return empty_metrics, selected_df
 
     return fit_exponential_envelope(

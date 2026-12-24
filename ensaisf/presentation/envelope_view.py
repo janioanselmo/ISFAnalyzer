@@ -413,6 +413,7 @@ def compact_metrics_table(rows: list[dict]) -> pd.DataFrame:
         "arquivo",
         "metodo",
         "n_picos_fit",
+        "cristas_descartadas",
         "tau_us",
         "r2_envelope",
         "periodo_mediano_us",
