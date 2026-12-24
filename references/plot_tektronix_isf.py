@@ -13,7 +13,7 @@ def read_tektronix_isf(path: Path):
 
     n_digits = int(match.group(1))
     n_bytes = int(match.group(2)[:n_digits])
-    data_start = match.end()
+    data_start = match.start(2) + n_digits
     header = data[:data_start].decode("ascii", errors="ignore")
 
     def get_float(key: str, default=None):

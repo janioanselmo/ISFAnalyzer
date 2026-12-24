@@ -61,7 +61,7 @@ def _find_curve_block(data: bytes) -> tuple[int, int, str]:
     n_digits = int(match.group(1))
     length_digits = match.group(2)[:n_digits]
     n_bytes = int(length_digits)
-    data_start = match.end()
+    data_start = match.start(2) + n_digits
 
     header = data[:data_start].decode("ascii", errors="ignore")
     return data_start, n_bytes, header

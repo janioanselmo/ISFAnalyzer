@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Fixed the start of the binary block in `ensaisf/isf_parser.py` and `references/plot_tektronix_isf.py`: data bytes that look like ASCII digits are no longer taken as part of the block length.
+- Added `tests/test_isf_parser.py` with synthetic 8-bit and 16-bit files.
+
 
 ## 0.5.4 - Peak-through visual envelope
 

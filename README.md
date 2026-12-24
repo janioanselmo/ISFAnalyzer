@@ -116,6 +116,7 @@ O detector validado em `v0.3.24` processa cada forma de onda individualmente, id
 
 - A aplicação é local; os arquivos enviados pelo usuário são processados no ambiente Streamlit em execução.
 - A seleção por clique no Envelope depende de `streamlit-image-coordinates`. Sem esse pacote, o app continua abrindo, mas a seleção por clique fica indisponível.
+- O início dos dados em `:CURVE #<n><tamanho>` é calculado pelo número de dígitos do tamanho. Antes, quando os primeiros bytes da onda coincidiam com dígitos ASCII (0x30 a 0x39), amostras eram perdidas ou a onda inteira saía errada, sem aviso.
 - Arquivos `.ISF` com cabeçalhos incompletos ou formatos binários não previstos podem gerar erro de parsing.
 - Para manter reprodutibilidade, registre a versão do app, os parâmetros da janela de análise e os arquivos usados na validação.
 
@@ -233,6 +234,7 @@ The detector validated in `v0.3.24` processes each waveform independently, ident
 
 - The application is local; uploaded files are processed by the running Streamlit environment.
 - Click-based Envelope selection depends on `streamlit-image-coordinates`. Without it, the app still runs, but click selection is unavailable.
+- The data start in `:CURVE #<n><length>` is computed from the number of length digits. Previously, when the first waveform bytes matched ASCII digits (0x30 to 0x39), samples were lost or the whole waveform came out wrong, with no warning.
 - `.ISF` files with incomplete headers or unsupported binary formats may raise parsing errors.
 - For reproducibility, record the app version, analysis-window parameters, and files used for validation.
 
