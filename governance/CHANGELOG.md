@@ -8,7 +8,6 @@
 
 ### Numeric results that change
 
-- `log_decrement`, and with it `damping_ratio_zeta`, `quality_factor_q`, natural frequency and `decay_per_cycle_percent`: every pair of peaks counts, not only the decreasing ones, taking one peak per cycle from the largest one until they reach 8 times the noise. A signal without decay no longer gets one. The former value stays in the column `log_decrement_so_quedas`.
 - Envelope, current channels: the crest floor follows the noise and the ADC resolution instead of 8 V, so currents of a few amperes now have crests and a time constant. Voltage records keep the floor of 8 V, except when no lobe reaches it.
 - Envelope fit: crests at or below zero are left out, with a warning, instead of entering with their absolute value.
 - V-I metrics (delay, impedance, phase) use every sample instead of a decimated copy.
@@ -17,6 +16,7 @@
 
 - Power: remove the V and I offset, and integrate only a chosen interval. The energy with and without offset is always shown.
 - Ringing window: start at the largest peak of each file. A warning appears when the window includes the rise. New column `ring_peak_time_us`.
+- Logarithmic decrement from every pair of peaks, one per cycle, from the largest one down to 8 times the noise. The default only counts decreasing pairs and so sees decay even where there is none. The option also changes damping and Q; both values are always exported (`log_decrement_so_quedas`, `log_decrement_todos_os_pares`).
 - Envelope: voltage crest floor, accepted crest period, rejection of noise-level crests in voltage, and logarithmic scale (the checkbox had no effect before).
 
 ### Internal

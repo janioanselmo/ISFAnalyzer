@@ -131,6 +131,18 @@ def run_app() -> None:
             format="%.3f",
         )
 
+        unbiased_decrement = st.checkbox(
+            "Decremento com todos os pares de picos",
+            value=False,
+            key="sidebar_ring_unbiased_decrement",
+            help=(
+                "O cálculo padrão só conta os pares de picos em queda e, com ruído, vê decaimento até onde não há. "
+                "Esta opção conta todos os pares, um pico por ciclo, do maior até 8 vezes o ruído, e muda também "
+                "o amortecimento e o Q. Fica vazio quando menos de dois picos superam o ruído. "
+                "Os dois valores saem sempre na exportação."
+            ),
+        )
+
     if not uploaded_files:
         st.info(
             "Carregue um ou mais arquivos `.ISF` ou qualquer `.ZIP` contendo arquivos `.ISF` na barra lateral. "
@@ -218,6 +230,7 @@ def run_app() -> None:
             peak_threshold_fraction=peak_threshold_fraction,
             min_peak_distance_us=min_peak_distance_us,
             start_after_peak=start_after_peak,
+            unbiased_decrement=unbiased_decrement,
         )
 
     with tab_export:
@@ -232,6 +245,7 @@ def run_app() -> None:
             peak_threshold_fraction=peak_threshold_fraction,
             min_peak_distance_us=min_peak_distance_us,
             start_after_peak=start_after_peak,
+            unbiased_decrement=unbiased_decrement,
         )
 
     with tab_header:

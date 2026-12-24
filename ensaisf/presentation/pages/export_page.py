@@ -26,6 +26,7 @@ def render_export_page(
     peak_threshold_fraction: float,
     min_peak_distance_us: float,
     start_after_peak: bool = False,
+    unbiased_decrement: bool = False,
 ) -> None:
     st.subheader("Exportação")
     st.caption(
@@ -45,6 +46,7 @@ def render_export_page(
         peak_threshold_fraction,
         min_peak_distance_us,
         start_after_peak,
+        unbiased_decrement,
     )
 
     if st.button("Gerar métricas para exportação", key="prepare_export_metrics_v035"):
@@ -64,6 +66,7 @@ def render_export_page(
             peak_threshold_fraction=peak_threshold_fraction,
             min_peak_distance_us=min_peak_distance_us,
             start_after_peak=start_after_peak,
+            unbiased_decrement=unbiased_decrement,
         )
         st.session_state["export_metrics_csv_v035"] = metrics_df.to_csv(index=False).encode("utf-8")
         st.session_state["export_ring_metrics_csv_v035"] = ring_metrics_df.to_csv(index=False).encode("utf-8")

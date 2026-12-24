@@ -23,6 +23,7 @@ def render_analysis_page(
     peak_threshold_fraction: float,
     min_peak_distance_us: float,
     start_after_peak: bool = False,
+    unbiased_decrement: bool = False,
 ) -> None:
     st.subheader("Análise de sinais")
     st.caption(
@@ -94,6 +95,7 @@ def render_analysis_page(
             peak_threshold_fraction=peak_threshold_fraction,
             min_peak_distance_us=min_peak_distance_us,
             start_after_peak=start_after_peak,
+            unbiased_decrement=unbiased_decrement,
         )
     elif analysis_mode == "Potência":
         render_power_page(

@@ -32,8 +32,9 @@ def measure(t, y, start=-100, end=500, **options):
 
 
 @pytest.mark.parametrize("window", [(-100, 500), (100, 400)])
-def test_clean_decay_gives_the_true_decrement(window):
-    metrics = measure(*rise_and_decay(), *window, peak_threshold_fraction=0.02)
+@pytest.mark.parametrize("unbiased", [False, True])
+def test_clean_decay_gives_the_true_decrement(window, unbiased):
+    metrics = measure(*rise_and_decay(), *window, peak_threshold_fraction=0.02, unbiased_decrement=unbiased)
     true_decrement = 1e6 / FREQ_HZ / TAU_US
     assert metrics["log_decrement"] == pytest.approx(true_decrement, rel=0.03)
     assert metrics["quality_factor_q"] == pytest.approx(np.pi / true_decrement, rel=0.03)
@@ -43,9 +44,9 @@ def test_signal_without_decay_has_no_systematic_decrement():
     new, old = [], []
     for seed in range(20):
         metrics = measure(*undamped(0.10, seed), 0, 660, baseline_mode="none")
-        new.append(np.nan_to_num(metrics["log_decrement"]))
+        new.append(np.nan_to_num(metrics["log_decrement_todos_os_pares"]))
         old.append(metrics["log_decrement_so_quedas"])
-    assert np.median(old) > 0.08  # the former definition saw a decay of 8% per cycle or more
+    assert np.median(old) > 0.08  # the default definition saw a decay of 8% per cycle or more
     assert np.median(new) < 0.03
 
 
@@ -65,7 +66,16 @@ def test_window_starting_at_the_peak_measures_only_the_decay():
 def test_noise_after_the_decay_does_not_take_over_the_decrement(tau_us, noise):
     true_decrement = 1e6 / FREQ_HZ / tau_us
     runs = [measure(*rise_and_decay(tau_us, noise, seed)) for seed in range(6)]
-    new = np.nanmedian([run["log_decrement"] for run in runs])
+    new = np.nanmedian([run["log_decrement_todos_os_pares"] for run in runs])
     old = np.nanmedian([run["log_decrement_so_quedas"] for run in runs])
     assert abs(new - true_decrement) < abs(old - true_decrement)
     assert new == pytest.approx(true_decrement, rel=0.30)
+
+
+def test_option_chooses_the_decrement_behind_q():
+    signal = rise_and_decay(200.0, 0.03)
+    default, unbiased = measure(*signal), measure(*signal, unbiased_decrement=True)
+    assert default["log_decrement"] == default["log_decrement_so_quedas"]
+    assert unbiased["log_decrement"] == default["log_decrement_todos_os_pares"]
+    assert unbiased["quality_factor_q"] == pytest.approx(np.pi / unbiased["log_decrement"], rel=0.01)
+    assert unbiased["quality_factor_q"] != default["quality_factor_q"]

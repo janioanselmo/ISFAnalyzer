@@ -34,6 +34,7 @@ def render_comparison_page(
     peak_threshold_fraction: float,
     min_peak_distance_us: float,
     start_after_peak: bool = False,
+    unbiased_decrement: bool = False,
 ) -> None:
     st.subheader("Comparação")
     st.caption(
@@ -142,6 +143,7 @@ def render_comparison_page(
                     peak_threshold_fraction=peak_threshold_fraction,
                     min_peak_distance_us=min_peak_distance_us,
                     start_after_peak=start_after_peak,
+                    unbiased_decrement=unbiased_decrement,
                 )
                 after_ring = ringdown_metrics(
                     after_name,
@@ -154,6 +156,7 @@ def render_comparison_page(
                     peak_threshold_fraction=peak_threshold_fraction,
                     min_peak_distance_us=min_peak_distance_us,
                     start_after_peak=start_after_peak,
+                    unbiased_decrement=unbiased_decrement,
                 )
                 rising = rise_in_window_count(pd.DataFrame([before_ring, after_ring]))
                 if rising:

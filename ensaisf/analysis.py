@@ -522,7 +522,7 @@ def _log_decrement(value: np.ndarray, peaks: np.ndarray, noise: float, min_dista
 
 
 def _log_decrement_only_decreasing(value: np.ndarray, peaks: np.ndarray) -> float:
-    """Former definition, kept to compare with earlier results.
+    """Former definition, still the default.
 
     Keeping only the pairs that decrease gives a positive decrement even for a signal
     that does not decay, because noise makes about half of the pairs decrease.
@@ -703,12 +703,17 @@ def ringdown_metrics(
     peak_threshold_fraction: float = 0.05,
     min_peak_distance_us: float = 0.5,
     start_after_peak: bool = False,
+    unbiased_decrement: bool = False,
 ) -> dict:
     """Calculate resonance/ringdown metrics in a selected time window.
 
     With ``start_after_peak`` the window starts at the largest sample found inside it,
     so the rise is not taken as part of the decay. ``ring_start_us`` is the start really
     used and ``ring_peak_time_us`` the time of that sample.
+
+    ``log_decrement`` and what derives from it (damping, Q) keep the former definition,
+    which only counts decreasing pairs, unless ``unbiased_decrement`` is set. Both
+    values are always returned.
     """
     y, baseline = subtract_baseline(time_s, value, mode=baseline_mode)
     t_win, y_win, _indices = slice_window_us(time_s, y, start_us, end_us)
@@ -743,6 +748,7 @@ def ringdown_metrics(
             "envelope_r2": float("nan"),
             "log_decrement": float("nan"),
             "log_decrement_so_quedas": float("nan"),
+            "log_decrement_todos_os_pares": float("nan"),
             "damping_ratio_zeta": float("nan"),
             "quality_factor_q": float("nan"),
             "omega_d_rad_s": float("nan"),
@@ -799,7 +805,9 @@ def ringdown_metrics(
     if dt_s > 0 and np.isfinite(spec["freq_fft_hz"]) and spec["freq_fft_hz"] > 0:
         cycle_samples = max(1, int(0.6 / spec["freq_fft_hz"] / dt_s))
     noise = _noise_sigma(time_s, y)
-    log_delta = _median_of_polarities(lambda indices: _log_decrement(y_win, indices, noise, cycle_samples))
+    delta_all_pairs = _median_of_polarities(lambda indices: _log_decrement(y_win, indices, noise, cycle_samples))
+    delta_decreasing = _median_of_polarities(lambda indices: _log_decrement_only_decreasing(y_win, indices))
+    log_delta = delta_all_pairs if unbiased_decrement else delta_decreasing
     if log_delta <= 0:  # no decay in the window
         log_delta = float("nan")
     damping = damping_from_log_decrement(log_delta, f_damped_hz)
@@ -857,10 +865,8 @@ def ringdown_metrics(
         "tau_envelope_us": float(tau_s * 1e6) if np.isfinite(tau_s) else float("nan"),
         "envelope_r2": envelope_r2,
         "log_decrement": damping["log_decrement"],
-        # Former definition, kept to compare with results already published.
-        "log_decrement_so_quedas": _median_of_polarities(
-            lambda indices: _log_decrement_only_decreasing(y_win, indices)
-        ),
+        "log_decrement_so_quedas": delta_decreasing,
+        "log_decrement_todos_os_pares": delta_all_pairs,
         "damping_ratio_zeta": damping["damping_ratio_zeta"],
         "quality_factor_q": damping["quality_factor_q"],
         "omega_d_rad_s": damping["omega_d_rad_s"],

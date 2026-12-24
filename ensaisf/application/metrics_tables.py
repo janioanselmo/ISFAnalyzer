@@ -45,6 +45,7 @@ def build_ring_metrics_table(
     peak_threshold_fraction: float,
     min_peak_distance_us: float,
     start_after_peak: bool = False,
+    unbiased_decrement: bool = False,
 ) -> tuple[list[dict], pd.DataFrame]:
     rows = [
         ringdown_metrics(
@@ -58,6 +59,7 @@ def build_ring_metrics_table(
             peak_threshold_fraction=peak_threshold_fraction,
             min_peak_distance_us=min_peak_distance_us,
             start_after_peak=start_after_peak,
+            unbiased_decrement=unbiased_decrement,
         )
         for item in waveforms
     ]
