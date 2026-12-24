@@ -45,14 +45,14 @@ def render_export_page(
     )
 
     if st.button("Gerar métricas para exportação", key="prepare_export_metrics_v035"):
-        metrics_rows, metrics_df = build_waveform_metrics_table(
+        _, metrics_df = build_waveform_metrics_table(
             waveforms,
             gap_mm=gap_mm,
             resistance_ohm=resistance_ohm,
             threshold_fraction=threshold_fraction,
             baseline_mode=baseline_mode,
         )
-        ring_rows, ring_metrics_df = build_ring_metrics_table(
+        _, ring_metrics_df = build_ring_metrics_table(
             waveforms,
             ring_start_us=ring_start_us,
             ring_end_us=ring_end_us,

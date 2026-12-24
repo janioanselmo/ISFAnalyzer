@@ -6,6 +6,11 @@ import streamlit as st
 from ensaisf.analysis import align_current_to_voltage
 from ensaisf.application.power_analysis import fast_vi_metrics
 from ensaisf.presentation.envelope_view import _multi_image_click_version_key
+from ensaisf.utils.bounded_cache import remember
+
+
+# Cada análise guarda cinco vetores do tamanho do registro (40 MB com 1 milhão de pontos).
+POWER_CACHE_ITEMS = 4
 
 
 def get_power_analysis_cached(
@@ -30,7 +35,7 @@ def get_power_analysis_cached(
         )
         p = v * i
         vi = fast_vi_metrics(t, v, i)
-        cache[key] = (t, v, i, p, vi)
+        remember(cache, key, (t, v, i, p, vi), POWER_CACHE_ITEMS)
     return cache[key]
 
 

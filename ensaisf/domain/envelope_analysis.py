@@ -609,7 +609,6 @@ def robust_upper_peak_candidates_from_waveform(
     threshold_fraction: float,
     min_distance_us: float,
     max_candidates: int,
-    candidate_floor_fraction: float,
 ) -> tuple[pd.DataFrame, int]:
     """Return upper-crest candidates using a period-tracked ringdown detector.
 

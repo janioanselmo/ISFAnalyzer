@@ -130,18 +130,18 @@ def render_power_page(
         fig_p.update_yaxes(showgrid=True)
         st.plotly_chart(fig_p, width="stretch", key="power_chart_v026")
         st.dataframe(pd.DataFrame([vi]).T.rename(columns={0: "valor"}), width="stretch")
+        # Só o último CSV gerado fica na sessão: em texto ele passa de 100 MB com 1 milhão de pontos.
         csv_key = (
-            "power_vip_csv_v037",
             voltage_item.get("data_hash"),
             current_item.get("data_hash"),
             round(float(current_scale), 12),
         )
         if st.button("Preparar CSV V-I-P", key="prepare_power_csv_v037"):
-            st.session_state[csv_key] = vip_csv_bytes(t, v, i, p)
-        if csv_key in st.session_state:
+            st.session_state["power_vip_csv"] = (csv_key, vip_csv_bytes(t, v, i, p))
+        if st.session_state.get("power_vip_csv", (None,))[0] == csv_key:
             st.download_button(
                 "Baixar V-I-P em CSV",
-                data=st.session_state[csv_key],
+                data=st.session_state["power_vip_csv"][1],
                 file_name="analise_v_i_p.csv",
                 mime="text/csv",
                 key="download_power_csv_v037",

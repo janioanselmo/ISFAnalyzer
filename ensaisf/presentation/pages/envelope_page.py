@@ -159,6 +159,7 @@ def render_envelope_page(
         "Envelope em log",
         value=False,
         key="envelope_log_y_v039",
+        help="Escala logarítmica no gráfico do item 3: um decaimento exponencial vira uma reta.",
     )
     normalize_env = option_cols[1].checkbox(
         "Comparar normalizado",
@@ -187,28 +188,25 @@ def render_envelope_page(
         # from cluttering the Envelope workflow. The auto-selected N peaks
         # are chosen from this same candidate pool.
         # Keep enough candidates to make "Últimos N picos" robust, even
-        # when many waveforms are overlaid. The adaptive floor below removes
-        # tiny late ripples, so a larger candidate pool does not clutter as much.
+        # when many waveforms are overlaid. The prominence floor of the detector
+        # removes tiny late ripples, so a larger pool does not clutter as much.
         if auto_mode == "N picos após maior pico":
             # Alternative physical workflow: keep enough post-forced crests to
             # fit the natural ringdown, but avoid very late ripple/noise.
             candidate_count = max(int(auto_n) + 8, 14)
             candidate_count = min(candidate_count, 80)
-            candidate_floor_fraction = max(0.035, min(0.12, float(env_threshold) * 1.10))
             detection_threshold = max(0.01, min(float(env_threshold), float(env_threshold) * 0.85))
         elif auto_mode == "Últimos N picos":
             # Legacy mode: allow a larger pool, but candidates remain upper
             # crests only. This mode can be more sensitive to tail ripple.
             candidate_count = max(int(auto_n) * 10, int(auto_n) + 20, 32)
             candidate_count = min(candidate_count, 200)
-            candidate_floor_fraction = max(0.015, min(0.06, float(env_threshold) * 0.60))
             detection_threshold = max(0.006, min(float(env_threshold), float(env_threshold) * 0.45))
         else:
             # For amplitude-priority analysis, keep a stricter pool so that
             # the selected points truly represent the dominant lobes.
             candidate_count = max(int(auto_n) * 4, int(auto_n) + 8, 16)
             candidate_count = min(candidate_count, 40)
-            candidate_floor_fraction = max(0.10, min(0.30, float(env_threshold) * 3.0))
             detection_threshold = float(env_threshold)
 
         for ring_item in selected_items:
@@ -220,7 +218,6 @@ def render_envelope_page(
                 threshold=detection_threshold,
                 min_distance_us=env_min_distance,
                 candidate_count=candidate_count,
-                candidate_floor_fraction=candidate_floor_fraction,
             )
             raw_peak_count_by_file[ring_item["name"]] = raw_count
             peaks_by_file[ring_item["name"]] = peak_df
@@ -426,7 +423,7 @@ def render_envelope_page(
             st.info("Selecione pelo menos 2 picos máximos em um arquivo para calcular a primeira envoltória.")
         else:
             envelope_df = pd.DataFrame(envelope_rows)
-            fig_cmp = plot_envelope_comparison(envelope_df, normalize=normalize_env)
+            fig_cmp = plot_envelope_comparison(envelope_df, normalize=normalize_env, log_y=log_y_fit)
             st.plotly_chart(fig_cmp, width="stretch", key="envelope_compare_chart_v035")
             st.dataframe(compact_metrics_table(envelope_rows), width="stretch")
             st.download_button(

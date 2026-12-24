@@ -92,7 +92,7 @@ def plot_waveforms(
     return fig
 
 
-def plot_envelope_comparison(envelope_df: pd.DataFrame, normalize: bool = True):
+def plot_envelope_comparison(envelope_df: pd.DataFrame, normalize: bool = True, log_y: bool = False):
     """Compare fitted exponential envelopes from multiple loaded files."""
     fig = go.Figure()
     if envelope_df.empty:
@@ -125,5 +125,5 @@ def plot_envelope_comparison(envelope_df: pd.DataFrame, normalize: bool = True):
         margin=dict(l=40, r=20, t=40, b=40),
     )
     fig.update_xaxes(showgrid=True)
-    fig.update_yaxes(showgrid=True)
+    fig.update_yaxes(showgrid=True, type="log" if log_y else "linear")
     return fig

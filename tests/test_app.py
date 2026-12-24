@@ -46,3 +46,15 @@ def test_every_operation_opens(app, mode):
     app.radio(key="signal_analysis_mode_v035").set_value(mode).run()
     assert not app.exception
     assert not app.error
+
+
+def test_power_session_does_not_grow_with_each_scale(app):
+    app.radio(key="signal_analysis_mode_v035").set_value("Potência").run()
+    for scale in (1.0, 2.0, 3.0, 4.0, 5.0, 6.0):
+        app.number_input(key="power_current_scale_v026").set_value(scale).run()
+        app.button(key="prepare_power_csv_v037").click().run()
+        assert "Baixar V-I-P em CSV" in [e.proto.label for e in app.get("download_button")]
+    assert not app.exception
+    assert len(app.session_state["_power_analysis_cache_v037"]) == 4
+    key, _csv = app.session_state["power_vip_csv"]
+    assert key[-1] == 6.0

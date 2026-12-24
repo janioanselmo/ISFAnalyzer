@@ -15,6 +15,9 @@ from ensaisf.domain.envelope_analysis import (
     robust_upper_peak_candidates_from_waveform,
 )
 from ensaisf.presentation.theme import SELECTED_PEAK_COLOR_RGB, SERIES_COLORS_RGB
+from ensaisf.utils.bounded_cache import remember
+
+ENVELOPE_CACHE_ITEMS = 500  # small peak tables, one per file and parameter set
 
 
 def _state_suffix(name: str) -> str:
@@ -179,34 +182,32 @@ def build_multi_clickable_waveform_image(
     x_range = (float(start_us), float(end_us)) if end_us > start_us else (0.0, 1.0)
 
     waveform_cache: list[tuple[dict, np.ndarray, np.ndarray]] = []
-    y_pool: list[float] = []
-    peak_y_pool: list[float] = []
+    y_limits: list[float] = []
+    peak_y_limits: list[float] = []
+
+    def _add_limits(limits: list[float], values: np.ndarray) -> None:
+        values = values[np.isfinite(values)]
+        if values.size:
+            limits.extend([float(values.min()), float(values.max())])
+
     for item in items:
         t = item["time_s"]
         y, _baseline = subtract_baseline(t, item["value"], mode=baseline_mode)
         t_win, y_win, _indices = slice_window_us(t, y, start_us, end_us)
         waveform_cache.append((item, t_win, y_win))
-        if len(y_win):
-            values = y_win.astype(float)
-            values = values[np.isfinite(values)]
-            y_pool.extend(values.tolist())
+        _add_limits(y_limits, y_win)
         peak_df = peaks_by_file.get(item["name"], pd.DataFrame())
         if not peak_df.empty:
-            values = peak_df["amplitude"].astype(float).to_numpy()
-            values = values[np.isfinite(values)]
-            peak_y_pool.extend(values.tolist())
-        env_x, env_y = _envelope_curve_points(
+            _add_limits(peak_y_limits, peak_df["amplitude"].astype(float).to_numpy())
+        _env_x, env_y = _envelope_curve_points(
             envelope_metrics_by_file.get(item["name"], {}),
             start_us,
             end_us,
         )
-        if len(env_x) and len(env_y):
-            env_values = env_y.astype(float)
-            env_values = env_values[np.isfinite(env_values)]
-            y_pool.extend(env_values.tolist())
-            peak_y_pool.extend(env_values.tolist())
+        _add_limits(y_limits, env_y)
+        _add_limits(peak_y_limits, env_y)
 
-    y_values = np.asarray(peak_y_pool if focus_y_on_peaks and peak_y_pool else y_pool, dtype=float)
+    y_values = np.asarray(peak_y_limits if focus_y_on_peaks and peak_y_limits else y_limits, dtype=float)
     if not y_values.size:
         y_values = np.array([-1.0, 1.0])
     y_min = float(np.nanmin(y_values))
@@ -427,7 +428,6 @@ def _envelope_peak_cache_key(
     threshold: float,
     min_distance_us: float,
     candidate_count: int,
-    candidate_floor_fraction: float,
 ) -> tuple:
     return (
         "envelope_peaks_v0324",
@@ -438,7 +438,6 @@ def _envelope_peak_cache_key(
         round(float(threshold), 8),
         round(float(min_distance_us), 6),
         int(candidate_count),
-        round(float(candidate_floor_fraction), 6),
     )
 
 
@@ -450,7 +449,6 @@ def cached_dominant_positive_peaks(
     threshold: float,
     min_distance_us: float,
     candidate_count: int,
-    candidate_floor_fraction: float,
 ) -> tuple[pd.DataFrame, int]:
     """Cache dominant peak detection across click reruns."""
     cache = st.session_state.setdefault("_envelope_peak_cache_v0324", {})
@@ -462,7 +460,6 @@ def cached_dominant_positive_peaks(
         threshold,
         min_distance_us,
         candidate_count,
-        candidate_floor_fraction,
     )
     if key not in cache:
         peak_df, raw_count = robust_upper_peak_candidates_from_waveform(
@@ -473,8 +470,7 @@ def cached_dominant_positive_peaks(
             threshold_fraction=threshold,
             min_distance_us=min_distance_us,
             max_candidates=int(candidate_count),
-            candidate_floor_fraction=candidate_floor_fraction,
         )
-        cache[key] = (peak_df.copy(), int(raw_count))
+        remember(cache, key, (peak_df.copy(), int(raw_count)), ENVELOPE_CACHE_ITEMS)
     peak_df, raw_count = cache[key]
     return peak_df.copy(), int(raw_count)
