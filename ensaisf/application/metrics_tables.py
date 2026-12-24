@@ -57,6 +57,13 @@ __all__ = [
 ]
 
 
+def _blank_voltage_only_metrics(rows: list[dict], waveforms: list[dict], keys: tuple[str, ...]) -> None:
+    """V²/R energy and electric field have no meaning for a channel in amperes."""
+    for row, item in zip(rows, waveforms):
+        if item.get("role") == "current":
+            row.update({key: float("nan") for key in keys})
+
+
 def build_waveform_metrics_table(
     waveforms: list[dict],
     gap_mm: float,
@@ -76,6 +83,7 @@ def build_waveform_metrics_table(
         )
         for item in waveforms
     ]
+    _blank_voltage_only_metrics(rows, waveforms, ("energia_resistiva_j", "campo_v_m", "campo_kv_cm"))
     return rows, add_channel_columns(metrics_dataframe(rows), waveforms)
 
 
@@ -102,4 +110,5 @@ def build_ring_metrics_table(
         )
         for item in waveforms
     ]
+    _blank_voltage_only_metrics(rows, waveforms, ("ring_energy_resistive_j",))
     return rows, add_channel_columns(metrics_dataframe(rows), waveforms)

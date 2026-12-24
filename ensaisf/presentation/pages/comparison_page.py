@@ -238,22 +238,18 @@ def render_comparison_page(
         trend_cols = st.columns(2)
         voltage_trend = trend_df[trend_df["tipo_sinal"] == "Tensão"]
         current_trend = trend_df[trend_df["tipo_sinal"] == "Corrente"]
-        if not voltage_trend.empty:
-            row = voltage_trend.iloc[0]
-            trend_cols[0].metric(
-                "Tensão: média Δ pico/pulso",
-                _format_metric(row["media_delta_pico_abs_por_pulso_%"], "%"),
-            )
-        else:
-            trend_cols[0].metric("Tensão: média Δ pico/pulso", "—")
-        if not current_trend.empty:
-            row = current_trend.iloc[0]
-            trend_cols[1].metric(
-                "Corrente: média Δ pico/pulso",
-                _format_metric(row["media_delta_pico_abs_por_pulso_%"], "%"),
-            )
-        else:
-            trend_cols[1].metric("Corrente: média Δ pico/pulso", "—")
+        for trend_col, role_label, role_trend in [
+            (trend_cols[0], "Tensão", voltage_trend),
+            (trend_cols[1], "Corrente", current_trend),
+        ]:
+            if role_trend.empty:
+                trend_col.metric(f"{role_label}: média Δ pico/pulso", "—")
+            for _, row in role_trend.iterrows():
+                folder = f" ({row['pasta']})" if len(role_trend) > 1 else ""
+                trend_col.metric(
+                    f"{role_label}{folder}: média Δ pico/pulso",
+                    _format_metric(row["media_delta_pico_abs_por_pulso_%"], "%"),
+                )
 
         plot_cols = st.columns(2)
         plot_cols[0].plotly_chart(

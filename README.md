@@ -27,10 +27,10 @@ A versão `v0.5.4` mantém a arquitetura modular e ajusta a visualização da en
 - Seleção automática ou manual de picos no Envelope, por padrão usando os **3 picos finais** do sinal e desenhando a envoltória ajustada no mesmo eixo do gráfico principal.
 - Comparação normalizada entre curvas, incluindo Tensão×Corrente, Corrente×Corrente e Tensão×Tensão.
 - Métricas de deslocamento de ressonância, similaridade e decaimento.
-- Análise de potência para pares tensão/corrente com seletor restrito a CH1=tensão e CH2=corrente.
-- Estatísticas de sequência para decaimento médio de tensão e acréscimo médio de corrente.
+- Análise de potência para pares tensão/corrente com seletor restrito a CH1=tensão e CH2=corrente. Trocar a tensão traz a corrente do mesmo pulso e da mesma pasta; pares de pulsos ou pastas diferentes geram aviso, e só o intervalo de tempo comum aos dois canais entra na energia.
+- Estatísticas de sequência para decaimento médio de tensão e acréscimo médio de corrente, calculadas por pasta.
 - Padronização opcional de séries por pasta, mantendo os primeiros N `TXXXX` comuns quando uma pasta tem mais aquisições que outra.
-- Exportação e inspeção de metadados/cabeçalho bruto dos arquivos.
+- Exportação e inspeção de metadados/cabeçalho bruto dos arquivos. Energia resistiva (V²/R) e campo elétrico ficam vazios nas tabelas de canais de corrente.
 - Paleta fixa por ordem de curva para manter consistência visual entre abas.
 
 ### Estrutura
@@ -103,6 +103,13 @@ No Linux/macOS:
 python -m py_compile app.py ensaisf\*.py ensaisf\**\*.py ensaisf\**\*.py
 ```
 
+```powershell
+pip install pytest
+pytest
+```
+
+Os testes em `tests/` usam só sinais sintéticos.
+
 O detector validado em `v0.3.24` processa cada forma de onda individualmente, identifica a maior crista de ressonância forçada e acompanha as cristas naturais seguintes usando o período estimado. Consulte [`governance/VALIDATION_RINGDOWN.md`](./governance/VALIDATION_RINGDOWN.md) para detalhes.
 
 ### Observações Técnicas
@@ -137,10 +144,10 @@ Version `v0.5.2` keeps the modular architecture and fixes the Envelope workflow 
 - Automatic or manual peak selection in the Envelope workflow, using the **final three peaks** by default and overlaying the fitted envelope on the main selection graph.
 - Normalized curve comparison, including Voltage×Current, Current×Current, and Voltage×Voltage.
 - Resonance shift, similarity, and decay metrics.
-- Power analysis for voltage/current pairs with selectors restricted to CH1=voltage and CH2=current.
-- Pulse-sequence statistics for mean voltage-amplitude decay and mean current-amplitude increase.
+- Power analysis for voltage/current pairs with selectors restricted to CH1=voltage and CH2=current. Changing the voltage brings the current of the same pulse and folder; pairs from different pulses or folders raise a warning, and only the time interval shared by both channels counts toward energy.
+- Pulse-sequence statistics for mean voltage-amplitude decay and mean current-amplitude increase, computed per folder.
 - Optional per-folder sequence standardization, keeping the first common `TXXXX` acquisitions when one folder has more captures than another.
-- Export plus metadata/raw-header inspection.
+- Export plus metadata/raw-header inspection. Resistive energy (V²/R) and electric field are left empty in the tables for current channels.
 - Fixed curve color order across tabs for visual consistency.
 
 ### Structure
@@ -212,6 +219,13 @@ On Linux/macOS:
 ```powershell
 python -m py_compile app.py ensaisf\*.py ensaisf\**\*.py ensaisf\**\*.py
 ```
+
+```powershell
+pip install pytest
+pytest
+```
+
+The tests in `tests/` use synthetic signals only.
 
 The detector validated in `v0.3.24` processes each waveform independently, identifies the largest forced-resonance crest, and tracks the following natural crests using the estimated period. See [`governance/VALIDATION_RINGDOWN.md`](./governance/VALIDATION_RINGDOWN.md) for details.
 

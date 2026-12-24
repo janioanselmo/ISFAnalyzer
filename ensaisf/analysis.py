@@ -902,11 +902,20 @@ def cross_correlation_delay(
     norm = np.linalg.norm(a) * np.linalg.norm(b)
     if norm <= 0:
         return float("nan"), float("nan")
-    corr = np.correlate(b, a, mode="full") / norm
-    lags = np.arange(-len(a) + 1, len(a))
-    idx = int(np.argmax(corr))
+    # FFT correlation (n log n). The few lags tied with the maximum within rounding
+    # are recomputed by direct product, so the result matches np.correlate.
+    n = len(a)
+    n_fft = 1 << int(2 * n - 1).bit_length()
+    corr = np.fft.irfft(np.fft.rfft(b, n_fft) * np.conj(np.fft.rfft(a, n_fft)), n_fft) / norm
+    corr = np.concatenate([corr[n_fft - n + 1:], corr[:n]])
+    lags = np.arange(-n + 1, n)
+    best_lag, best_corr = 0, -np.inf
+    for lag in lags[corr >= np.max(corr) - 1e-10]:
+        exact = float(np.dot(b[max(lag, 0):n + min(lag, 0)], a[max(-lag, 0):n - max(lag, 0)]) / norm)
+        if exact > best_corr:
+            best_lag, best_corr = int(lag), exact
     dt = float(np.median(np.diff(time_s))) if len(time_s) > 1 else float("nan")
-    return float(lags[idx] * dt), float(corr[idx])
+    return float(best_lag * dt), best_corr
 
 
 def waveform_similarity_metrics(
@@ -1051,7 +1060,16 @@ def align_current_to_voltage(
     i: np.ndarray,
     current_scale_a_per_unit: float = 1.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Interpolate current onto the voltage time base."""
+    """Interpolate current onto the voltage time base, within the common interval.
+
+    Outside the current record np.interp would repeat its first/last sample and
+    that invented current would be integrated into energy and charge.
+    """
+    if len(t_v) > 1 and len(t_i) > 1:
+        tolerance = 0.5 * abs(float(t_v[1] - t_v[0]))
+        common = (t_v >= t_i[0] - tolerance) & (t_v <= t_i[-1] + tolerance)
+        if not np.all(common):
+            t_v, v = t_v[common], v[common]
     i_interp = np.interp(t_v, t_i, i) * current_scale_a_per_unit
     return t_v, v, i_interp
 

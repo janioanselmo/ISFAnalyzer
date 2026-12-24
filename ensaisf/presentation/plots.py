@@ -49,7 +49,7 @@ from ensaisf.presentation.theme import (
     SERIES_COLORS_HEX,
     SERIES_COLORS_RGB,
 )
-from ensaisf.domain.channel_metrics import add_channel_columns
+from ensaisf.domain.channel_metrics import add_channel_columns, split_sequences_by_folder
 from ensaisf.domain.envelope_analysis import _axis_ranges_for_envelope_view
 
 __all__ = [
@@ -65,18 +65,20 @@ __all__ = [
 
 
 def plot_sequence_trend(metrics_df: pd.DataFrame, waveforms: list[dict], role_label: str) -> go.Figure:
-    """Plot peak amplitude across pulse index for one signal type."""
+    """Plot peak amplitude across pulse index for one signal type, one curve per folder."""
     data = add_channel_columns(metrics_df, waveforms)
     data = data[data["tipo_sinal"] == role_label].copy()
     data = data.sort_values("pulso")
     fig = go.Figure()
-    if not data.empty:
+    sequences = split_sequences_by_folder(data, waveforms)
+    for folder, sequence in sequences:
+        name = f"Pico absoluto — {role_label}"
         fig.add_trace(
             go.Scatter(
-                x=data["pulso"],
-                y=data["pico_abs_corrigido"],
+                x=sequence["pulso"],
+                y=sequence["pico_abs_corrigido"],
                 mode="lines+markers",
-                name=f"Pico absoluto — {role_label}",
+                name=f"{name} — {folder}" if len(sequences) > 1 else name,
             )
         )
     fig.update_layout(

@@ -139,9 +139,11 @@ def render_signals_page(
     )
     selected_metrics = next(row for row in metrics if row["arquivo"] == selected_metric_name)
     cols = st.columns(5)
-    cols[0].metric("Vmax", _format_metric(selected_metrics["v_max"], "V"))
-    cols[1].metric("Vmin", _format_metric(selected_metrics["v_min"], "V"))
-    cols[2].metric("Vpp", _format_metric(selected_metrics["v_pp"], "V"))
+    is_current = _find_item_by_name(waveforms, selected_metric_name).get("role") == "current"
+    symbol, unit = ("I", "A") if is_current else ("V", "V")
+    cols[0].metric(f"{symbol}max", _format_metric(selected_metrics["v_max"], unit))
+    cols[1].metric(f"{symbol}min", _format_metric(selected_metrics["v_min"], unit))
+    cols[2].metric(f"{symbol}pp", _format_metric(selected_metrics["v_pp"], unit))
     cols[3].metric("Campo", _format_metric(selected_metrics["campo_kv_cm"], "kV/cm"))
     cols[4].metric("Freq. FFT", _format_metric(selected_metrics["freq_fft_khz"], "kHz"))
 

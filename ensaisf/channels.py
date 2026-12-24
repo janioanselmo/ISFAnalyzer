@@ -132,11 +132,20 @@ def names_for_role(items: Iterable[dict], role: str | None) -> list[str]:
 
 
 def matching_current_for_voltage(voltage_item: dict, items: Iterable[dict]) -> dict | None:
-    """Find the current waveform with the same pulse index as a voltage item."""
+    """Find the current waveform acquired with a voltage item.
+
+    TXXXX indices repeat across folders, so the same folder wins. Another folder
+    is accepted only when a single current has that index (V and I kept apart).
+    """
     pulse_index = voltage_item.get("pulse_index")
     if pulse_index is None:
         return None
-    for item in sort_items_by_pulse(items):
-        if item.get("role") == "current" and item.get("pulse_index") == pulse_index:
+    candidates = [
+        item
+        for item in sort_items_by_pulse(items)
+        if item.get("role") == "current" and item.get("pulse_index") == pulse_index
+    ]
+    for item in candidates:
+        if item.get("source_group") == voltage_item.get("source_group"):
             return item
-    return None
+    return candidates[0] if len(candidates) == 1 else None

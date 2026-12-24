@@ -71,6 +71,12 @@ def render_power_page(
         preferred_current_index = 0
         if matched_current and matched_current["name"] in current_options:
             preferred_current_index = current_options.index(matched_current["name"])
+        # Escolher outra tensão traz a corrente do mesmo disparo; a escolha manual
+        # da corrente vale enquanto a tensão não mudar.
+        if st.session_state.get("_power_voltage_seen") != voltage_name:
+            st.session_state["_power_voltage_seen"] = voltage_name
+            if matched_current:
+                st.session_state["power_current_v040"] = matched_current["name"]
         current_name = _select_signal_name(
             col2,
             "Corrente (CH2)",
@@ -94,11 +100,24 @@ def render_power_page(
         voltage_item = next(item for item in waveforms if item["name"] == voltage_name)
         current_item = next(item for item in waveforms if item["name"] == current_name)
 
+        if voltage_item.get("pulse_index") != current_item.get("pulse_index"):
+            st.warning("Tensão e corrente são de pulsos diferentes; energia, impedância e fase não têm significado.")
+        elif voltage_item.get("source_group") != current_item.get("source_group"):
+            st.warning("Tensão e corrente são de pastas diferentes; confira se pertencem à mesma aquisição.")
+
         with st.spinner("Calculando potência e impedância..."):
             t, v, i, p, vi = get_power_analysis_cached(
                 voltage_item,
                 current_item,
                 current_scale,
+            )
+        if len(t) < 2:
+            st.error("Os registros de tensão e corrente não têm intervalo de tempo em comum.")
+            return
+        if len(t) < len(voltage_item["time_s"]):
+            st.warning(
+                "Os registros de tensão e corrente não cobrem o mesmo intervalo; "
+                f"potência e energia usam só o trecho comum ({t[0] * 1e6:.4g} a {t[-1] * 1e6:.4g} µs)."
             )
 
         cols = st.columns(6)

@@ -53,6 +53,7 @@ from ensaisf.utils.math_utils import _linear_trend_r2, _safe_percent_change
 
 __all__ = [
     "add_channel_columns",
+    "split_sequences_by_folder",
     "sequence_trend_table",
 ]
 
@@ -79,19 +80,40 @@ def add_channel_columns(metrics_df: pd.DataFrame, waveforms: list[dict]) -> pd.D
     return out
 
 
+def split_sequences_by_folder(data: pd.DataFrame, waveforms: list[dict]) -> list[tuple[str, pd.DataFrame]]:
+    """Split one signal role into pulse sequences, one per source folder.
+
+    TXXXX indices repeat across folders, so folders are separate experiments.
+    Exception: when every folder holds a single pulse, the folders together form
+    one sequence (one folder per acquisition).
+    """
+    if data.empty:
+        return []
+    group_by_name = {item["name"]: item.get("source_group", "Arquivos avulsos") for item in waveforms}
+    folders = data["arquivo"].map(group_by_name)
+    if folders.nunique() > 1 and folders.value_counts().max() == 1:
+        return [("Uma pasta por pulso", data)]
+    return [(str(folder), data[folders == folder]) for folder in sorted(folders.dropna().unique())]
+
+
 def sequence_trend_table(metrics_df: pd.DataFrame, waveforms: list[dict]) -> pd.DataFrame:
-    """Summarize non-redundant pulse-sequence trends by signal role."""
+    """Summarize non-redundant pulse-sequence trends by signal role and folder."""
     metrics_with_channels = add_channel_columns(metrics_df, waveforms)
     if metrics_with_channels.empty:
         return pd.DataFrame()
 
-    rows = []
+    sequences = []
     for role_label, expected_behavior in [
         ("Tensão", "esperado: decaimento de amplitude"),
         ("Corrente", "esperado: acréscimo de amplitude"),
     ]:
-        group = metrics_with_channels[metrics_with_channels["tipo_sinal"] == role_label].copy()
-        group = group[np.isfinite(pd.to_numeric(group["pulso"], errors="coerce"))]
+        role_data = metrics_with_channels[metrics_with_channels["tipo_sinal"] == role_label].copy()
+        role_data = role_data[np.isfinite(pd.to_numeric(role_data["pulso"], errors="coerce"))]
+        for folder, folder_data in split_sequences_by_folder(role_data, waveforms):
+            sequences.append((role_label, expected_behavior, folder, folder_data))
+
+    rows = []
+    for role_label, expected_behavior, folder, group in sequences:
         group = group.sort_values("pulso")
         if len(group) < 2:
             continue
@@ -122,6 +144,7 @@ def sequence_trend_table(metrics_df: pd.DataFrame, waveforms: list[dict]) -> pd.
         rows.append(
             {
                 "tipo_sinal": role_label,
+                "pasta": folder,
                 "n_pulsos": int(len(group)),
                 "pulso_inicial": int(pulses[0]),
                 "pulso_final": int(pulses[-1]),

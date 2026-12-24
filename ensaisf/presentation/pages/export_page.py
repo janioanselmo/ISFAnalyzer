@@ -54,6 +54,19 @@ def render_export_page(
         "As métricas completas são geradas sob demanda para não deixar os cliques do Envelope lentos."
     )
 
+    # O CSV pronto só vale para os arquivos e parâmetros com que foi gerado.
+    metrics_signature = (
+        tuple((item["name"], item.get("data_hash")) for item in waveforms),
+        gap_mm,
+        resistance_ohm,
+        threshold_fraction,
+        baseline_mode,
+        ring_start_us,
+        ring_end_us,
+        peak_threshold_fraction,
+        min_peak_distance_us,
+    )
+
     if st.button("Gerar métricas para exportação", key="prepare_export_metrics_v035"):
         metrics_rows, metrics_df = build_waveform_metrics_table(
             waveforms,
@@ -73,8 +86,9 @@ def render_export_page(
         )
         st.session_state["export_metrics_csv_v035"] = metrics_df.to_csv(index=False).encode("utf-8")
         st.session_state["export_ring_metrics_csv_v035"] = ring_metrics_df.to_csv(index=False).encode("utf-8")
+        st.session_state["export_metrics_signature"] = metrics_signature
 
-    if "export_metrics_csv_v035" in st.session_state:
+    if st.session_state.get("export_metrics_signature") == metrics_signature:
         st.download_button(
             "Baixar métricas gerais em CSV",
             data=st.session_state["export_metrics_csv_v035"],
@@ -90,7 +104,10 @@ def render_export_page(
             key="download_ring_metrics_v035",
         )
     else:
-        st.info("Clique em 'Gerar métricas para exportação' quando precisar dos CSVs de métricas.")
+        st.info(
+            "Clique em 'Gerar métricas para exportação' quando precisar dos CSVs de métricas. "
+            "Gere de novo depois de mudar arquivos ou parâmetros."
+        )
 
     st.divider()
     export_name = _select_signal_name(
@@ -105,12 +122,11 @@ def render_export_page(
 
     if st.button("Gerar CSV da forma de onda", key="prepare_waveform_csv_v035"):
         st.session_state["export_waveform_csv_v035"] = waveform_csv_bytes(export_item)
-        st.session_state["export_waveform_csv_name_v035"] = Path(export_name).with_suffix(".csv").name
+        st.session_state["export_waveform_csv_name_v035"] = "_".join(Path(export_name).with_suffix(".csv").parts)
+        st.session_state["export_waveform_key"] = (export_name, export_item.get("data_hash"))
 
-    if (
-        "export_waveform_csv_v035" in st.session_state
-        and st.session_state.get("export_waveform_csv_name_v035") == Path(export_name).with_suffix(".csv").name
-    ):
+    # T0000CH1 existe em várias pastas: a chave é o caminho completo e o conteúdo.
+    if st.session_state.get("export_waveform_key") == (export_name, export_item.get("data_hash")):
         st.download_button(
             "Baixar forma de onda em CSV",
             data=st.session_state["export_waveform_csv_v035"],
