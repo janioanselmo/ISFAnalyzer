@@ -1,74 +1,85 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 
-from ensaisf.analysis import vi_metrics
-from ensaisf.utils.math_utils import _trapz
-
-POWER_METRIC_MAX_POINTS = 12_000
-
-
-def _decimate_aligned_arrays(
-    time_s: np.ndarray,
-    first: np.ndarray,
-    second: np.ndarray,
-    max_points: int,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    if len(time_s) <= max_points:
-        return time_s, first, second
-    step = int(np.ceil(len(time_s) / max_points))
-    return time_s[::step], first[::step], second[::step]
+from ensaisf.analysis import (
+    align_current_to_voltage,
+    estimate_baseline,
+    slice_window_us,
+    trapezoid_integral,
+    vi_metrics,
+)
 
 
-def fast_vi_metrics(time_s: np.ndarray, voltage_v: np.ndarray, current_a: np.ndarray) -> dict:
-    """Compute V/I metrics while keeping expensive FFT/xcorr on a bounded point count."""
-    if len(time_s) < 2:
-        return {}
+@dataclass
+class PowerAnalysis:
+    """Aligned V/I pair, instantaneous power and metrics of the integration window."""
 
-    power_w = voltage_v * current_a
-    metrics = {}
-    t_metric, v_metric, i_metric = _decimate_aligned_arrays(
-        time_s,
-        voltage_v,
-        current_a,
-        max_points=POWER_METRIC_MAX_POINTS,
+    time_s: np.ndarray
+    voltage_v: np.ndarray
+    current_a: np.ndarray
+    power_w: np.ndarray
+    metrics: dict
+    partial_overlap: bool
+
+
+def analyze_power(
+    voltage_item: dict,
+    current_item: dict,
+    current_scale: float = 1.0,
+    *,
+    remove_offset: bool = False,
+    baseline_mode: str = "t<0",
+    start_us: float | None = None,
+    end_us: float | None = None,
+) -> PowerAnalysis:
+    """Power, energy and impedance of a V/I pair.
+
+    By default the signals are used as measured and the whole common record is
+    integrated. A probe offset then accumulates in energy and charge, but a real
+    DC level in the load looks exactly the same in the waveform; that choice
+    belongs to the user (``remove_offset``). The energy is always reported both
+    ways, so the effect of the offset is visible.
+    """
+    t, v, i = align_current_to_voltage(
+        voltage_item["time_s"],
+        voltage_item["value"],
+        current_item["time_s"],
+        current_item["value"],
+        current_scale_a_per_unit=current_scale,
     )
-    # The original vi_metrics is accurate but its cross-correlation becomes very
-    # expensive with million-sample records. Running it on a representative,
-    # aligned subset keeps the UI responsive while preserving full-resolution
-    # integrals and extrema below.
-    metrics.update(vi_metrics(t_metric, v_metric, i_metric))
+    partial_overlap = len(t) < len(voltage_item["time_s"])
+    offset_v = estimate_baseline(voltage_item["time_s"], voltage_item["value"], mode=baseline_mode)
+    offset_i = current_scale * estimate_baseline(
+        current_item["time_s"], current_item["value"], mode=baseline_mode
+    )
 
-    i2_dt = _trapz(current_a ** 2, time_s)
-    energy_j = _trapz(power_w, time_s)
-    i_threshold = 0.05 * float(np.max(np.abs(current_a))) if len(current_a) else float("nan")
-    if np.isfinite(i_threshold) and i_threshold > 0:
-        mask = np.abs(current_a) > i_threshold
-    else:
-        mask = np.zeros_like(current_a, dtype=bool)
-    if np.any(mask):
-        z_inst = voltage_v[mask] / current_a[mask]
-        z_median = float(np.median(z_inst))
-        z_mean = float(np.mean(z_inst))
-    else:
-        z_median = float("nan")
-        z_mean = float("nan")
+    if start_us is not None or end_us is not None:
+        _t, _v, window = slice_window_us(t, v, start_us, end_us)
+        t, v, i = t[window], v[window], i[window]
+    if len(t) < 2:
+        return PowerAnalysis(t, v, i, v * i, {}, partial_overlap)
 
+    energy_measured = trapezoid_integral(v * i, t)
+    energy_no_offset = trapezoid_integral((v - offset_v) * (i - offset_i), t)
+    if remove_offset:
+        v = v - offset_v
+        i = i - offset_i
+
+    # Full resolution on purpose: taking one sample in N folded high-frequency
+    # noise into the spectrum and limited the V-I delay to N sampling steps.
+    metrics = vi_metrics(t, v, i)
     metrics.update(
         {
-            "v_max": float(np.max(voltage_v)),
-            "v_min": float(np.min(voltage_v)),
-            "i_max": float(np.max(current_a)),
-            "i_min": float(np.min(current_a)),
-            "p_max_w": float(np.max(power_w)),
-            "p_min_w": float(np.min(power_w)),
-            "energia_j": energy_j,
-            "energia_abs_j": _trapz(np.abs(power_w), time_s),
-            "carga_c": _trapz(current_a, time_s),
-            "carga_abs_c": _trapz(np.abs(current_a), time_s),
-            "resistencia_efetiva_ohm": energy_j / i2_dt if i2_dt > 0 else float("nan"),
-            "impedancia_instantanea_mediana_ohm": z_median,
-            "impedancia_instantanea_media_ohm": z_mean,
+            "offset_v": offset_v,
+            "offset_i_a": offset_i,
+            "offset_removido": float(remove_offset),
+            "energia_sinais_medidos_j": energy_measured,
+            "energia_sem_offset_j": energy_no_offset,
+            "integracao_inicio_us": float(t[0] * 1e6),
+            "integracao_fim_us": float(t[-1] * 1e6),
         }
     )
-    return metrics
+    return PowerAnalysis(t, v, i, v * i, metrics, partial_overlap)

@@ -16,6 +16,7 @@ def render_power_page(
     *,
     waveforms: list[dict],
     max_plot_points: int,
+    baseline_mode: str = "t<0",
 ) -> None:
     st.subheader("Potência")
     st.caption(
@@ -79,20 +80,67 @@ def render_power_page(
         elif voltage_item.get("source_group") != current_item.get("source_group"):
             st.warning("Tensão e corrente são de pastas diferentes; confira se pertencem à mesma aquisição.")
 
+        option_cols = st.columns(4)
+        remove_offset = option_cols[0].checkbox(
+            "Remover offset de V e I",
+            value=False,
+            key="power_remove_offset",
+            help=(
+                "Desconta de cada canal a linha de base escolhida na barra lateral. Use quando o nível "
+                "antes do disparo for erro da sonda ou do osciloscópio; deixe desligado quando houver "
+                "tensão ou corrente contínua de verdade na carga."
+            ),
+        )
+        start_us = end_us = None
+        if option_cols[1].checkbox(
+            "Recortar intervalo de integração",
+            value=False,
+            key="power_window_enable",
+            help="Sem recorte, energia e carga somam o registro inteiro, inclusive antes do disparo.",
+        ):
+            start_us = option_cols[2].number_input(
+                "Início (µs)", value=0.0, step=1.0, format="%.3f", key="power_window_start_us"
+            )
+            end_us = option_cols[3].number_input(
+                "Fim (µs)",
+                value=float(voltage_item["time_s"][-1] * 1e6),
+                step=1.0,
+                format="%.3f",
+                key="power_window_end_us",
+            )
+
         with st.spinner("Calculando potência e impedância..."):
-            t, v, i, p, vi = get_power_analysis_cached(
+            power = get_power_analysis_cached(
                 voltage_item,
                 current_item,
                 current_scale,
+                remove_offset=remove_offset,
+                baseline_mode=baseline_mode,
+                start_us=start_us,
+                end_us=end_us,
             )
+        t, v, i, p, vi = power.time_s, power.voltage_v, power.current_a, power.power_w, power.metrics
         if len(t) < 2:
-            st.error("Os registros de tensão e corrente não têm intervalo de tempo em comum.")
+            if start_us is None:
+                st.error("Os registros de tensão e corrente não têm intervalo de tempo em comum.")
+            else:
+                st.error("O intervalo de integração não contém amostras de tensão e corrente.")
             return
-        if len(t) < len(voltage_item["time_s"]):
+        if power.partial_overlap:
             st.warning(
                 "Os registros de tensão e corrente não cobrem o mesmo intervalo; "
                 f"potência e energia usam só o trecho comum ({t[0] * 1e6:.4g} a {t[-1] * 1e6:.4g} µs)."
             )
+        offset_text = (
+            f"Linha de base estimada: {_format_metric(vi['offset_v'], 'V')} e "
+            f"{_format_metric(vi['offset_i_a'], 'A')}. Energia com os sinais como medidos: "
+            f"{_format_metric(vi['energia_sinais_medidos_j'], 'J')}; com o offset removido: "
+            f"{_format_metric(vi['energia_sem_offset_j'], 'J')}."
+        )
+        if abs(vi["energia_sinais_medidos_j"] - vi["energia_sem_offset_j"]) > 0.05 * abs(vi["energia_j"]):
+            st.warning(offset_text + " A diferença passa de 5%: confira qual das duas vale para este ensaio.")
+        else:
+            st.caption(offset_text)
 
         cols = st.columns(6)
         cols[0].metric("Imax", _format_metric(vi.get("i_max"), "A"))
@@ -134,6 +182,10 @@ def render_power_page(
         csv_key = (
             voltage_item.get("data_hash"),
             current_item.get("data_hash"),
+            remove_offset,
+            baseline_mode,
+            start_us,
+            end_us,
             round(float(current_scale), 12),
         )
         if st.button("Preparar CSV V-I-P", key="prepare_power_csv_v037"):

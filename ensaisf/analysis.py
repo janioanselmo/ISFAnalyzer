@@ -58,12 +58,25 @@ def decimate_for_plot(
     value: np.ndarray,
     max_points: int = 30_000,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Downsample data for fast plotting."""
-    if len(time_s) <= max_points:
+    """Downsample data for fast plotting, for display only.
+
+    Each block of samples is drawn by its minimum and its maximum, at their real
+    times, so a peak narrower than the block is never hidden.
+    """
+    n = len(time_s)
+    if n <= max_points:
         return time_s, value
 
-    step = int(np.ceil(len(time_s) / max_points))
-    return time_s[::step], value[::step]
+    step = int(np.ceil(2 * n / max_points))
+    starts = np.arange(0, n, step)
+    full = n // step
+    blocks = np.asarray(value[: full * step]).reshape(full, step)
+    keep = [starts[:full] + blocks.argmin(axis=1), starts[:full] + blocks.argmax(axis=1)]
+    if full < len(starts):
+        tail = np.asarray(value[full * step:])
+        keep.append(full * step + np.array([tail.argmin(), tail.argmax()]))
+    keep = np.unique(np.concatenate(keep))
+    return time_s[keep], value[keep]
 
 
 def trapezoid_integral(y: np.ndarray, x: np.ndarray) -> float:

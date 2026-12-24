@@ -3,14 +3,6 @@ from __future__ import annotations
 import numpy as np
 
 
-def _trapz(y: np.ndarray, x: np.ndarray) -> float:
-    if len(y) < 2 or len(x) < 2:
-        return float("nan")
-    if hasattr(np, "trapezoid"):
-        return float(np.trapezoid(y, x))
-    return float(np.trapz(y, x))
-
-
 def _safe_percent_change(before: float, after: float) -> float:
     """Return percentage change, guarding against zero/invalid values."""
     try:

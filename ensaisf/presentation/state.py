@@ -1,10 +1,8 @@
 from __future__ import annotations
 
-import numpy as np
 import streamlit as st
 
-from ensaisf.analysis import align_current_to_voltage
-from ensaisf.application.power_analysis import fast_vi_metrics
+from ensaisf.application.power_analysis import PowerAnalysis, analyze_power
 from ensaisf.presentation.envelope_view import _multi_image_click_version_key
 from ensaisf.utils.bounded_cache import remember
 
@@ -17,25 +15,34 @@ def get_power_analysis_cached(
     voltage_item: dict,
     current_item: dict,
     current_scale: float,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, dict]:
+    *,
+    remove_offset: bool = False,
+    baseline_mode: str = "t<0",
+    start_us: float | None = None,
+    end_us: float | None = None,
+) -> PowerAnalysis:
     """Cache aligned V/I arrays and metrics during Streamlit reruns."""
     cache = st.session_state.setdefault("_power_analysis_cache_v037", {})
     key = (
         voltage_item.get("data_hash"),
         current_item.get("data_hash"),
         round(float(current_scale), 12),
+        remove_offset,
+        baseline_mode,
+        start_us,
+        end_us,
     )
     if key not in cache:
-        t, v, i = align_current_to_voltage(
-            voltage_item["time_s"],
-            voltage_item["value"],
-            current_item["time_s"],
-            current_item["value"],
-            current_scale_a_per_unit=current_scale,
+        result = analyze_power(
+            voltage_item,
+            current_item,
+            current_scale,
+            remove_offset=remove_offset,
+            baseline_mode=baseline_mode,
+            start_us=start_us,
+            end_us=end_us,
         )
-        p = v * i
-        vi = fast_vi_metrics(t, v, i)
-        remember(cache, key, (t, v, i, p, vi), POWER_CACHE_ITEMS)
+        remember(cache, key, result, POWER_CACHE_ITEMS)
     return cache[key]
 
 

@@ -97,4 +97,5 @@ def render_analysis_page(
         render_power_page(
             waveforms=waveforms,
             max_plot_points=max_plot_points,
+            baseline_mode=baseline_mode,
         )
