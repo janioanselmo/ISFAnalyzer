@@ -11,6 +11,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 from ensaisf.analysis import decimate_for_plot, slice_window_us, subtract_baseline
 from ensaisf.domain.envelope_analysis import (
+    PERIOD_RANGE_US,
+    VOLTAGE_LOBE_FLOOR,
     _envelope_curve_points,
     robust_upper_peak_candidates_from_waveform,
 )
@@ -213,10 +215,12 @@ def build_multi_clickable_waveform_image(
     y_min = float(np.nanmin(y_values))
     y_max = float(np.nanmax(y_values))
     if np.isclose(y_min, y_max):
-        pad = max(abs(y_max) * 0.35, 5.0)
+        pad = abs(y_max) * 0.35 or 1.0
     else:
-        pad = max((y_max - y_min) * 0.16, 5.0)
+        pad = (y_max - y_min) * 0.16
     y_range = (y_min - pad, y_max + pad)
+    # Enough decimals for a current of a few amperes; none for hundreds of volts.
+    y_decimals = max(0, 1 - int(np.floor(np.log10((y_range[1] - y_range[0]) / 4))))
 
     img = Image.new("RGB", (image_width, image_height), "white")
     draw = ImageDraw.Draw(img)
@@ -241,7 +245,7 @@ def build_multi_clickable_waveform_image(
         gy = top + idx * (bottom - top) / 4
         draw.line([(left, gy), (right, gy)], fill=grid_color, width=1)
         y_val = y_range[1] - idx * (y_range[1] - y_range[0]) / 4
-        _draw_text(draw, (10, int(gy) - 7), f"{y_val:.0f}")
+        _draw_text(draw, (10, int(gy) - 7), f"{y_val:.{y_decimals}f}")
 
     if x_range[0] <= 0 <= x_range[1]:
         x0 = _to_pixel_x(0, x_range, plot_box)
@@ -428,6 +432,9 @@ def _envelope_peak_cache_key(
     threshold: float,
     min_distance_us: float,
     candidate_count: int,
+    voltage_lobe_floor: float,
+    period_range_us: tuple[float, float],
+    reject_noise_crests: bool,
 ) -> tuple:
     return (
         "envelope_peaks_v0324",
@@ -438,6 +445,9 @@ def _envelope_peak_cache_key(
         round(float(threshold), 8),
         round(float(min_distance_us), 6),
         int(candidate_count),
+        round(float(voltage_lobe_floor), 6),
+        tuple(round(float(x), 6) for x in period_range_us),
+        bool(reject_noise_crests),
     )
 
 
@@ -449,6 +459,9 @@ def cached_dominant_positive_peaks(
     threshold: float,
     min_distance_us: float,
     candidate_count: int,
+    voltage_lobe_floor: float = VOLTAGE_LOBE_FLOOR,
+    period_range_us: tuple[float, float] = PERIOD_RANGE_US,
+    reject_noise_crests: bool = False,
 ) -> tuple[pd.DataFrame, int]:
     """Cache dominant peak detection across click reruns."""
     cache = st.session_state.setdefault("_envelope_peak_cache_v0324", {})
@@ -460,6 +473,9 @@ def cached_dominant_positive_peaks(
         threshold,
         min_distance_us,
         candidate_count,
+        voltage_lobe_floor,
+        period_range_us,
+        reject_noise_crests,
     )
     if key not in cache:
         peak_df, raw_count = robust_upper_peak_candidates_from_waveform(
@@ -470,6 +486,9 @@ def cached_dominant_positive_peaks(
             threshold_fraction=threshold,
             min_distance_us=min_distance_us,
             max_candidates=int(candidate_count),
+            voltage_lobe_floor=voltage_lobe_floor,
+            period_range_us=period_range_us,
+            reject_noise_crests=reject_noise_crests,
         )
         remember(cache, key, (peak_df.copy(), int(raw_count)), ENVELOPE_CACHE_ITEMS)
     peak_df, raw_count = cache[key]

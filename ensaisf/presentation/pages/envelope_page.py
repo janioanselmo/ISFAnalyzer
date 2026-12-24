@@ -13,6 +13,8 @@ except ImportError:  # optional component; app still runs without image-click se
 
 from ensaisf.channels import names_for_role
 from ensaisf.domain.envelope_analysis import (
+    PERIOD_RANGE_US,
+    VOLTAGE_LOBE_FLOOR,
     auto_select_positive_peak_ids,
     fit_selected_envelope_only,
     per_signal_detection_diagnostic,
@@ -114,6 +116,50 @@ def render_envelope_page(
         format="%.3f",
         key="envelope_min_distance_v039",
     )
+    with st.expander("Limites do detector de cristas", expanded=False):
+        limit_cols = st.columns(3)
+        lobe_floor = limit_cols[0].number_input(
+            "Menor lóbulo aceito em tensão (V)",
+            min_value=0.0,
+            value=VOLTAGE_LOBE_FLOOR,
+            step=1.0,
+            key="envelope_voltage_floor",
+            help=(
+                "Não vale para corrente nem para tensões em que nenhum lóbulo chega a esse valor: nesses casos "
+                "o piso vem do ruído, da amplitude e da resolução do próprio arquivo. Use 0 para valer sempre assim."
+            ),
+        )
+        period_min = limit_cols[1].number_input(
+            "Menor período entre cristas (µs)",
+            min_value=0.0,
+            value=PERIOD_RANGE_US[0],
+            step=1.0,
+            key="envelope_period_min_us",
+        )
+        period_max = limit_cols[2].number_input(
+            "Maior período entre cristas (µs)",
+            min_value=0.0,
+            value=PERIOD_RANGE_US[1],
+            step=10.0,
+            key="envelope_period_max_us",
+        )
+        reject_noise = st.checkbox(
+            "Ignorar, também em tensão, as cristas no nível do ruído",
+            value=False,
+            key="envelope_reject_noise",
+            help=(
+                "Com ruído, as últimas cristas medem o próprio ruído e a constante de tempo sai maior que a real. "
+                "Em corrente isso já é feito."
+            ),
+        )
+        if period_max <= period_min:
+            st.warning("O maior período precisa ser maior que o menor; usando os limites padrão.")
+            period_min, period_max = PERIOD_RANGE_US
+    detector_limits = {
+        "voltage_lobe_floor": float(lobe_floor),
+        "period_range_us": (float(period_min), float(period_max)),
+        "reject_noise_crests": bool(reject_noise),
+    }
     polarity = "Somente máximos"
 
     auto_cols = st.columns([1, 1, 1, 1, 2])
@@ -218,6 +264,7 @@ def render_envelope_page(
                 threshold=detection_threshold,
                 min_distance_us=env_min_distance,
                 candidate_count=candidate_count,
+                **detector_limits,
             )
             raw_peak_count_by_file[ring_item["name"]] = raw_count
             peaks_by_file[ring_item["name"]] = peak_df
@@ -386,6 +433,7 @@ def render_envelope_page(
                         float(env_threshold),
                         float(env_min_distance),
                         bool(focus_y),
+                        tuple(detector_limits.values()),
                         int(auto_n),
                         auto_mode,
                         {name: tuple(selected_by_file.get(name, [])) for name in env_selected_names},

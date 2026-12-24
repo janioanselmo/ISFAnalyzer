@@ -601,6 +601,21 @@ def _refine_indices_to_raw_extrema(
     return np.array(sorted(set(refined)), dtype=int)
 
 
+# Smallest lobe accepted in voltage records (V) and accepted crest period (µs).
+VOLTAGE_LOBE_FLOOR = 8.0
+PERIOD_RANGE_US = (15.0, 160.0)
+# Lobe height over the raw noise. Without this floor the last three crests fall inside
+# the noise and tau comes out several times too high (tests/test_envelope.py). A larger
+# factor biases tau less, but starts to drop real lobes of noisy current records.
+RAW_NOISE_FACTOR = 6.0
+
+
+def _quantization_step(y: np.ndarray) -> float:
+    """Vertical resolution of the record (one ADC code), in signal units."""
+    levels = np.unique(y)
+    return float(np.median(np.diff(levels))) if levels.size > 1 else 0.0
+
+
 def robust_upper_peak_candidates_from_waveform(
     item: dict,
     start_us: float,
@@ -609,6 +624,9 @@ def robust_upper_peak_candidates_from_waveform(
     threshold_fraction: float,
     min_distance_us: float,
     max_candidates: int,
+    voltage_lobe_floor: float = VOLTAGE_LOBE_FLOOR,
+    period_range_us: tuple[float, float] = PERIOD_RANGE_US,
+    reject_noise_crests: bool = False,
 ) -> tuple[pd.DataFrame, int]:
     """Return upper-crest candidates using a period-tracked ringdown detector.
 
@@ -625,6 +643,11 @@ def robust_upper_peak_candidates_from_waveform(
 
     The returned table is still a set of clickable markers over the complete
     waveform. Detection is performed before any multi-file overlay is drawn.
+
+    ``voltage_lobe_floor`` is an absolute floor in volts, so it is not applied to
+    current channels, nor to records whose lobes are all below it: there the floor
+    comes from the noise, the signal amplitude and the ADC resolution. The same noise
+    floor is optional for voltage (``reject_noise_crests``).
     """
     columns = [
         "tipo",
@@ -726,14 +749,22 @@ def robust_upper_peak_candidates_from_waveform(
 
     y_range = float(np.nanmax(y_detect) - np.nanmin(y_detect))
     scale = max(y_range, float(np.nanmax(np.abs(y_detect))), 1e-12)
+    absolute_floor = 0.0 if item.get("role") == "current" else float(voltage_lobe_floor)
+    relative_floor = quantization_floor = 0.0
+    if absolute_floor <= 0 or reject_noise_crests:
+        # The crest amplitude is read from the raw samples, so a lobe has to stand well
+        # above the raw noise: its maximum would otherwise measure the noise. Two ADC
+        # codes are the least that is not quantization ripple.
+        raw_quiet = y_win[t_us < 0]
+        if raw_quiet.size < 20:
+            raw_quiet = y_win[: max(20, len(y_win) // 10)]
+        raw_noise = 1.4826 * float(np.median(np.abs(raw_quiet - np.median(raw_quiet))))
+        quantization_floor = 2.0 * _quantization_step(y_win)
+        relative_floor = max(RAW_NOISE_FACTOR * raw_noise, quantization_floor)
     # Interpret the UI threshold gently for the ringdown tracker. The user may
     # set 5%, but late natural crests can be far below 5% of the largest forced
     # lobe and are still physically meaningful.
-    floor = max(
-        6.0 * noise,
-        float(threshold_fraction) * scale * 0.08,
-        8.0,
-    )
+    floor = max(6.0 * noise, float(threshold_fraction) * scale * 0.08, absolute_floor, relative_floor)
 
     keep = (t_us[max_idx] >= 0.0) & np.isfinite(prominence) & (prominence >= floor)
     crest_idx = max_idx[keep]
@@ -741,12 +772,28 @@ def robust_upper_peak_candidates_from_waveform(
     if crest_idx.size == 0:
         # One controlled relaxation: enough to find weak late crests, not enough
         # to reintroduce baseline markers.
-        relaxed_floor = max(5.0 * noise, float(threshold_fraction) * scale * 0.03, 5.0)
+        relaxed_floor = max(
+            5.0 * noise,
+            float(threshold_fraction) * scale * 0.03,
+            0.625 * absolute_floor,
+            quantization_floor,
+        )
         keep = (t_us[max_idx] >= 0.0) & np.isfinite(prominence) & (prominence >= relaxed_floor)
         crest_idx = max_idx[keep]
         crest_prom = prominence[keep]
-        floor = relaxed_floor
 
+    if crest_idx.size == 0 and absolute_floor > 0:
+        return robust_upper_peak_candidates_from_waveform(
+            item,
+            start_us,
+            end_us,
+            baseline_mode,
+            threshold_fraction,
+            min_distance_us,
+            max_candidates,
+            voltage_lobe_floor=0.0,
+            period_range_us=period_range_us,
+        )
     if crest_idx.size == 0:
         return pd.DataFrame(columns=columns), int(max_dec.size)
 
@@ -783,12 +830,14 @@ def robust_upper_peak_candidates_from_waveform(
     else:
         strong_times = np.array([], dtype=float)
 
+    shortest_us = max(2.0 * float(min_distance_us), float(period_range_us[0]))
+    longest_us = float(period_range_us[1])
     diffs = np.diff(strong_times)
-    diffs = diffs[np.isfinite(diffs) & (diffs > max(2.0 * float(min_distance_us), 15.0)) & (diffs < 160.0)]
+    diffs = diffs[np.isfinite(diffs) & (diffs > shortest_us) & (diffs < longest_us)]
     if diffs.size == 0:
         all_times = np.sort(t_us[crest_idx])
         diffs = np.diff(all_times)
-        diffs = diffs[np.isfinite(diffs) & (diffs > max(2.0 * float(min_distance_us), 15.0)) & (diffs < 160.0)]
+        diffs = diffs[np.isfinite(diffs) & (diffs > shortest_us) & (diffs < longest_us)]
     estimated_period_us = float(np.nanmedian(diffs)) if diffs.size else float("nan")
 
     tracked_idx: list[int] = []
@@ -797,7 +846,12 @@ def robust_upper_peak_candidates_from_waveform(
         # still use late candidates when they exist.
         max_to_track = max(8, int(max_candidates))
         search_half_width = 0.42 * estimated_period_us
-        local_floor = max(5.0 * noise, float(threshold_fraction) * scale * 0.03, 5.0)
+        local_floor = max(
+            5.0 * noise,
+            float(threshold_fraction) * scale * 0.03,
+            0.625 * absolute_floor,
+            relative_floor,
+        )
         for k in range(1, max_to_track + 1):
             expected_time = anchor_time_us + k * estimated_period_us
             if expected_time > float(end_us):
