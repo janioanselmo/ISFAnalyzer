@@ -103,8 +103,19 @@ def read_isf_bytes(data: bytes) -> IsfWaveform:
     if byte_count is None or bit_count is None:
         raise ValueError("Não foi possível identificar BYT_N/BIT_N no cabeçalho.")
 
+    point_format = _find_text(header, ["PT_FMT", "PT_F"], "Y").upper()
+    if point_format.startswith("ENV"):
+        raise ValueError(
+            "Formato PT_FMT ENV (pares mínimo/máximo) não tratado: lido como onda simples, "
+            "tempo e amplitude sairiam errados. Salve a onda em modo de amostragem normal."
+        )
+
     dtype = _raw_dtype(header, byte_count, bit_count)
-    usable_bytes = n_bytes - (n_bytes % byte_count)
+    declared_points = n_bytes // byte_count
+    available_bytes = min(n_bytes, len(data) - data_start)
+    usable_bytes = available_bytes - (available_bytes % byte_count)
+    if usable_bytes == 0:
+        raise ValueError("O arquivo ISF não contém nenhuma amostra depois do cabeçalho.")
     raw = np.frombuffer(data[data_start:data_start + usable_bytes], dtype=dtype)
 
     x_increment = _find_float(header, ["XIN", "XINCR", "XINcr"], None)
@@ -125,6 +136,8 @@ def read_isf_bytes(data: bytes) -> IsfWaveform:
 
     metadata = {
         "points": int(raw.size),
+        "points_declared": int(declared_points),
+        "truncated": bool(raw.size < declared_points),
         "byte_count": int(byte_count),
         "bit_count": int(bit_count),
         "x_increment_s": float(x_increment),

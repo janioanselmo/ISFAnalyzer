@@ -58,3 +58,13 @@ def test_power_session_does_not_grow_with_each_scale(app):
     assert len(app.session_state["_power_analysis_cache_v037"]) == 4
     key, _csv = app.session_state["power_vip_csv"]
     assert key[-1] == 6.0
+
+
+def test_truncated_file_is_reported(app):
+    files = [
+        ("T0000CH1.isf", isf_bytes(ringing(300))[:-200], "application/octet-stream"),
+        ("T0000CH2.isf", isf_bytes(ringing(4), scale=0.001, unit="A"), "application/octet-stream"),
+    ]
+    app.file_uploader[0].set_value(files).run()
+    assert not app.exception
+    assert [w.value.count("T0000CH1.isf: 5901 de 6001") for w in app.warning] == [1]

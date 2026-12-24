@@ -161,6 +161,18 @@ def run_app() -> None:
     if not waveforms:
         st.stop()
 
+    truncated = [item for item in waveforms if item["metadata"].get("truncated")]
+    if truncated:
+        st.warning(
+            "Arquivos incompletos: têm menos amostras do que o cabeçalho declara, e só o trecho "
+            "existente é analisado. Copie de novo do osciloscópio.\n\n"
+            + "\n".join(
+                f"- {item['name']}: {item['metadata']['points']} de "
+                f"{item['metadata']['points_declared']} amostras"
+                for item in truncated
+            )
+        )
+
     if not group_summary_df.empty:
         with st.sidebar.expander("Resumo das pastas carregadas", expanded=False):
             st.dataframe(group_summary_df, width="stretch", height=180)
