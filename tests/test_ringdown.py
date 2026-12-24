@@ -59,3 +59,13 @@ def test_window_starting_at_the_peak_measures_only_the_decay():
     assert decay["ring_start_us"] == decay["ring_peak_time_us"] == whole["ring_peak_time_us"]
     assert decay["ring_start_us"] == pytest.approx(92, abs=3)
     assert decay["ring_duration_us"] == pytest.approx(500 - decay["ring_start_us"], abs=0.1)
+
+
+@pytest.mark.parametrize("tau_us, noise", [(60.0, 0.01), (60.0, 0.03), (200.0, 0.01), (200.0, 0.03)])
+def test_noise_after_the_decay_does_not_take_over_the_decrement(tau_us, noise):
+    true_decrement = 1e6 / FREQ_HZ / tau_us
+    runs = [measure(*rise_and_decay(tau_us, noise, seed)) for seed in range(6)]
+    new = np.nanmedian([run["log_decrement"] for run in runs])
+    old = np.nanmedian([run["log_decrement_so_quedas"] for run in runs])
+    assert abs(new - true_decrement) < abs(old - true_decrement)
+    assert new == pytest.approx(true_decrement, rel=0.30)

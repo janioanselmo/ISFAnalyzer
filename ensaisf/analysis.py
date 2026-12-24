@@ -488,13 +488,44 @@ def _period_from_extrema(time_s: np.ndarray, extrema: np.ndarray) -> float:
     return float(2.0 * np.median(half_periods))
 
 
-def _log_decrement_from_peaks(value: np.ndarray, peaks: np.ndarray, only_decreasing: bool = False) -> float:
+# Peaks lower than this many times the noise measure the noise, not the decay.
+DECREMENT_NOISE_FACTOR = 8.0
+
+
+def _noise_sigma(time_s: np.ndarray, value: np.ndarray) -> float:
+    """Noise from the samples before the trigger, or from sample-to-sample changes without them."""
+    quiet = value[time_s < 0]
+    if quiet.size >= 20:
+        return 1.4826 * float(np.median(np.abs(quiet - np.median(quiet))))
+    if value.size < 2:
+        return 0.0
+    return 1.4826 * float(np.median(np.abs(np.diff(value)))) / np.sqrt(2.0)
+
+
+def _log_decrement(value: np.ndarray, peaks: np.ndarray, noise: float, min_distance_samples: int) -> float:
     """Median of ln(A[k] / A[k+1]) over the peaks of one polarity.
 
-    Counting starts at the largest peak, which leaves the rise out. Every later pair
-    counts, growing ones included: keeping only the pairs that decrease, as before
-    (``only_decreasing``), gives a positive decrement even for a signal that does not
-    decay, because noise always makes about half of the pairs decrease.
+    Takes one peak per cycle, from the largest one until they reach the noise. Every
+    pair counts, growing ones included, so a signal that does not decay gives about zero.
+    """
+    peaks = _thin_peaks_by_distance(peaks, np.abs(value).astype(float), min_distance_samples)
+    amplitudes = np.abs(value[peaks].astype(float))
+    if len(amplitudes) < 2:
+        return float("nan")
+    amplitudes = amplitudes[int(np.argmax(amplitudes)):]
+    low = np.flatnonzero((amplitudes <= 0) | (amplitudes < DECREMENT_NOISE_FACTOR * noise))
+    if low.size:
+        amplitudes = amplitudes[: low[0]]
+    if len(amplitudes) < 2:
+        return float("nan")
+    return float(np.median(np.log(amplitudes[:-1] / amplitudes[1:])))
+
+
+def _log_decrement_only_decreasing(value: np.ndarray, peaks: np.ndarray) -> float:
+    """Former definition, kept to compare with earlier results.
+
+    Keeping only the pairs that decrease gives a positive decrement even for a signal
+    that does not decay, because noise makes about half of the pairs decrease.
     """
     if len(peaks) < 2:
         return float("nan")
@@ -502,12 +533,8 @@ def _log_decrement_from_peaks(value: np.ndarray, peaks: np.ndarray, only_decreas
     amplitudes = amplitudes[amplitudes > 0]
     if len(amplitudes) < 2:
         return float("nan")
-    if not only_decreasing:
-        amplitudes = amplitudes[int(np.argmax(amplitudes)):]
     ratios = amplitudes[:-1] / amplitudes[1:]
-    ratios = ratios[np.isfinite(ratios)]
-    if only_decreasing:
-        ratios = ratios[ratios > 1.0]
+    ratios = ratios[np.isfinite(ratios) & (ratios > 1.0)]
     if len(ratios) == 0:
         return float("nan")
     return float(np.median(np.log(ratios)))
@@ -761,15 +788,18 @@ def ringdown_metrics(
     period_s = float(np.median(period_preference)) if period_preference else float("nan")
     f_damped_hz = 1.0 / period_s if np.isfinite(period_s) and period_s > 0 else float("nan")
 
-    def _decrement(only_decreasing: bool) -> float:
-        candidates = [
-            _log_decrement_from_peaks(y_win, indices, only_decreasing)
-            for indices in (peaks.positive_indices, peaks.negative_indices)
-        ]
+    def _median_of_polarities(decrement) -> float:
+        candidates = [decrement(indices) for indices in (peaks.positive_indices, peaks.negative_indices)]
         candidates = [d for d in candidates if np.isfinite(d)]
         return float(np.median(candidates)) if candidates else float("nan")
 
-    log_delta = _decrement(only_decreasing=False)
+    spec = spectral_metrics(t_win, y_win)
+    dt_s = float(np.median(np.diff(t_win))) if len(t_win) > 1 else 0.0
+    cycle_samples = 1
+    if dt_s > 0 and np.isfinite(spec["freq_fft_hz"]) and spec["freq_fft_hz"] > 0:
+        cycle_samples = max(1, int(0.6 / spec["freq_fft_hz"] / dt_s))
+    noise = _noise_sigma(time_s, y)
+    log_delta = _median_of_polarities(lambda indices: _log_decrement(y_win, indices, noise, cycle_samples))
     if log_delta <= 0:  # no decay in the window
         log_delta = float("nan")
     damping = damping_from_log_decrement(log_delta, f_damped_hz)
@@ -779,7 +809,6 @@ def ringdown_metrics(
         denom = damping["omega_n_rad_s"] * damping["damping_ratio_zeta"]
         tau_s = float(1.0 / denom) if denom > 0 else float("nan")
 
-    spec = spectral_metrics(t_win, y_win)
     ring_energy = integrate_energy_resistive(t_win, y_win, resistance_ohm)
     v_max = float(np.max(y_win))
     v_min = float(np.min(y_win))
@@ -829,7 +858,9 @@ def ringdown_metrics(
         "envelope_r2": envelope_r2,
         "log_decrement": damping["log_decrement"],
         # Former definition, kept to compare with results already published.
-        "log_decrement_so_quedas": _decrement(only_decreasing=True),
+        "log_decrement_so_quedas": _median_of_polarities(
+            lambda indices: _log_decrement_only_decreasing(y_win, indices)
+        ),
         "damping_ratio_zeta": damping["damping_ratio_zeta"],
         "quality_factor_q": damping["quality_factor_q"],
         "omega_d_rad_s": damping["omega_d_rad_s"],
