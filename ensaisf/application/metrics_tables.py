@@ -44,6 +44,7 @@ def build_ring_metrics_table(
     resistance_ohm: float,
     peak_threshold_fraction: float,
     min_peak_distance_us: float,
+    start_after_peak: bool = False,
 ) -> tuple[list[dict], pd.DataFrame]:
     rows = [
         ringdown_metrics(
@@ -56,8 +57,15 @@ def build_ring_metrics_table(
             resistance_ohm=resistance_ohm,
             peak_threshold_fraction=peak_threshold_fraction,
             min_peak_distance_us=min_peak_distance_us,
+            start_after_peak=start_after_peak,
         )
         for item in waveforms
     ]
     _blank_voltage_only_metrics(rows, waveforms, ("ring_energy_resistive_j",))
     return rows, add_channel_columns(metrics_dataframe(rows), waveforms)
+
+
+def rise_in_window_count(ring_metrics: pd.DataFrame) -> int:
+    """Files whose window starts more than one period before their largest peak."""
+    lead_us = ring_metrics["ring_peak_time_us"] - ring_metrics["ring_start_us"]
+    return int((lead_us > ring_metrics["period_peaks_us"]).sum())

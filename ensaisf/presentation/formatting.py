@@ -51,3 +51,10 @@ def _select_signal_name(
         key=key,
         format_func=lambda name: _format_signal_label(name, waveforms),
     )
+
+
+RISE_IN_WINDOW = (
+    "Em {count} de {total} arquivos a janela de ringing começa antes do maior pico. A subida entra então no ajuste "
+    "de τ, na energia e no RMS, e τ pode sair muito maior que o real ou vazio. Para medir só o decaimento, marque "
+    "'Começar no maior pico de cada arquivo' na barra lateral ou ajuste o início da janela."
+)

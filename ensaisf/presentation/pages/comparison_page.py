@@ -9,10 +9,15 @@ from ensaisf.analysis import (
     ringdown_metrics,
     waveform_similarity_metrics,
 )
-from ensaisf.application.metrics_tables import build_waveform_metrics_table
+from ensaisf.application.metrics_tables import build_waveform_metrics_table, rise_in_window_count
 from ensaisf.channels import names_for_role, sort_items_by_pulse
 from ensaisf.domain.channel_metrics import sequence_trend_table
-from ensaisf.presentation.formatting import _find_item_by_name, _format_metric, _select_signal_name
+from ensaisf.presentation.formatting import (
+    RISE_IN_WINDOW,
+    _find_item_by_name,
+    _format_metric,
+    _select_signal_name,
+)
 from ensaisf.presentation.plots import plot_sequence_trend, plot_waveforms
 
 
@@ -28,6 +33,7 @@ def render_comparison_page(
     ring_end_us: float,
     peak_threshold_fraction: float,
     min_peak_distance_us: float,
+    start_after_peak: bool = False,
 ) -> None:
     st.subheader("Comparação")
     st.caption(
@@ -135,6 +141,7 @@ def render_comparison_page(
                     resistance_ohm=resistance_ohm,
                     peak_threshold_fraction=peak_threshold_fraction,
                     min_peak_distance_us=min_peak_distance_us,
+                    start_after_peak=start_after_peak,
                 )
                 after_ring = ringdown_metrics(
                     after_name,
@@ -146,7 +153,11 @@ def render_comparison_page(
                     resistance_ohm=resistance_ohm,
                     peak_threshold_fraction=peak_threshold_fraction,
                     min_peak_distance_us=min_peak_distance_us,
+                    start_after_peak=start_after_peak,
                 )
+                rising = rise_in_window_count(pd.DataFrame([before_ring, after_ring]))
+                if rising:
+                    st.warning(RISE_IN_WINDOW.format(count=rising, total=2))
                 compare_df = compare_ringdown_metrics(before_ring, after_ring)
                 shift_score = resonance_shift_score(compare_df)
 

@@ -488,15 +488,26 @@ def _period_from_extrema(time_s: np.ndarray, extrema: np.ndarray) -> float:
     return float(2.0 * np.median(half_periods))
 
 
-def _log_decrement_from_peaks(value: np.ndarray, peaks: np.ndarray) -> float:
+def _log_decrement_from_peaks(value: np.ndarray, peaks: np.ndarray, only_decreasing: bool = False) -> float:
+    """Median of ln(A[k] / A[k+1]) over the peaks of one polarity.
+
+    Counting starts at the largest peak, which leaves the rise out. Every later pair
+    counts, growing ones included: keeping only the pairs that decrease, as before
+    (``only_decreasing``), gives a positive decrement even for a signal that does not
+    decay, because noise always makes about half of the pairs decrease.
+    """
     if len(peaks) < 2:
         return float("nan")
     amplitudes = np.abs(value[peaks].astype(float))
     amplitudes = amplitudes[amplitudes > 0]
     if len(amplitudes) < 2:
         return float("nan")
+    if not only_decreasing:
+        amplitudes = amplitudes[int(np.argmax(amplitudes)):]
     ratios = amplitudes[:-1] / amplitudes[1:]
-    ratios = ratios[np.isfinite(ratios) & (ratios > 1.0)]
+    ratios = ratios[np.isfinite(ratios)]
+    if only_decreasing:
+        ratios = ratios[ratios > 1.0]
     if len(ratios) == 0:
         return float("nan")
     return float(np.median(np.log(ratios)))
@@ -664,8 +675,14 @@ def ringdown_metrics(
     resistance_ohm: float = 50.0,
     peak_threshold_fraction: float = 0.05,
     min_peak_distance_us: float = 0.5,
+    start_after_peak: bool = False,
 ) -> dict:
-    """Calculate resonance/ringdown metrics in a selected time window."""
+    """Calculate resonance/ringdown metrics in a selected time window.
+
+    With ``start_after_peak`` the window starts at the largest sample found inside it,
+    so the rise is not taken as part of the decay. ``ring_start_us`` is the start really
+    used and ``ring_peak_time_us`` the time of that sample.
+    """
     y, baseline = subtract_baseline(time_s, value, mode=baseline_mode)
     t_win, y_win, _indices = slice_window_us(time_s, y, start_us, end_us)
 
@@ -675,6 +692,7 @@ def ringdown_metrics(
             "ring_start_us": start_us,
             "ring_end_us": end_us,
             "ring_duration_us": float("nan"),
+            "ring_peak_time_us": float("nan"),
             "baseline": baseline,
             "n_positive_peaks": 0,
             "n_negative_peaks": 0,
@@ -697,6 +715,7 @@ def ringdown_metrics(
             "tau_envelope_us": float("nan"),
             "envelope_r2": float("nan"),
             "log_decrement": float("nan"),
+            "log_decrement_so_quedas": float("nan"),
             "damping_ratio_zeta": float("nan"),
             "quality_factor_q": float("nan"),
             "omega_d_rad_s": float("nan"),
@@ -717,6 +736,18 @@ def ringdown_metrics(
         min_peak_distance_us=min_peak_distance_us,
     )
 
+    peak_index = int(np.argmax(np.abs(y_win)))
+    peak_time_us = float(t_win[peak_index] * 1e6)
+    if start_after_peak:
+        t_win, y_win = t_win[peak_index:], y_win[peak_index:]
+        start_us = peak_time_us
+        peaks = PeakSet(
+            *(
+                indices[indices >= peak_index] - peak_index
+                for indices in (peaks.positive_indices, peaks.negative_indices, peaks.all_extrema_indices)
+            )
+        )
+
     period_pos = _period_from_same_polarity_peaks(t_win, peaks.positive_indices)
     period_neg = _period_from_same_polarity_peaks(t_win, peaks.negative_indices)
     period_candidates = [x for x in [period_pos, period_neg] if np.isfinite(x) and x > 0]
@@ -730,10 +761,17 @@ def ringdown_metrics(
     period_s = float(np.median(period_preference)) if period_preference else float("nan")
     f_damped_hz = 1.0 / period_s if np.isfinite(period_s) and period_s > 0 else float("nan")
 
-    delta_pos = _log_decrement_from_peaks(y_win, peaks.positive_indices)
-    delta_neg = _log_decrement_from_peaks(y_win, peaks.negative_indices)
-    delta_candidates = [d for d in [delta_pos, delta_neg] if np.isfinite(d) and d > 0]
-    log_delta = float(np.median(delta_candidates)) if delta_candidates else float("nan")
+    def _decrement(only_decreasing: bool) -> float:
+        candidates = [
+            _log_decrement_from_peaks(y_win, indices, only_decreasing)
+            for indices in (peaks.positive_indices, peaks.negative_indices)
+        ]
+        candidates = [d for d in candidates if np.isfinite(d)]
+        return float(np.median(candidates)) if candidates else float("nan")
+
+    log_delta = _decrement(only_decreasing=False)
+    if log_delta <= 0:  # no decay in the window
+        log_delta = float("nan")
     damping = damping_from_log_decrement(log_delta, f_damped_hz)
 
     tau_s, _intercept, envelope_r2 = _envelope_fit_tau(t_win, y_win, peaks.all_extrema_indices)
@@ -767,6 +805,7 @@ def ringdown_metrics(
         "ring_start_us": start_us,
         "ring_end_us": end_us,
         "ring_duration_us": float((t_win[-1] - t_win[0]) * 1e6),
+        "ring_peak_time_us": peak_time_us,
         "baseline": baseline,
         "n_positive_peaks": int(len(peaks.positive_indices)),
         "n_negative_peaks": int(len(peaks.negative_indices)),
@@ -789,6 +828,8 @@ def ringdown_metrics(
         "tau_envelope_us": float(tau_s * 1e6) if np.isfinite(tau_s) else float("nan"),
         "envelope_r2": envelope_r2,
         "log_decrement": damping["log_decrement"],
+        # Former definition, kept to compare with results already published.
+        "log_decrement_so_quedas": _decrement(only_decreasing=True),
         "damping_ratio_zeta": damping["damping_ratio_zeta"],
         "quality_factor_q": damping["quality_factor_q"],
         "omega_d_rad_s": damping["omega_d_rad_s"],

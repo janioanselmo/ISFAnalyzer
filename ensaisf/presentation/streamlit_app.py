@@ -107,6 +107,15 @@ def run_app() -> None:
             format="%.3f",
             key="sidebar_ring_end_us_v039",
         )
+        start_after_peak = st.checkbox(
+            "Começar no maior pico de cada arquivo",
+            value=False,
+            key="sidebar_ring_start_after_peak",
+            help=(
+                "Vale para as métricas de ringing da Comparação e da Exportação: deixa a subida fora da medida "
+                "do decaimento. O maior pico é procurado dentro da janela acima."
+            ),
+        )
         peak_threshold_fraction = st.slider(
             "Limiar dos picos de ringing (% do maior pico na janela)",
             min_value=1,
@@ -208,6 +217,7 @@ def run_app() -> None:
             ring_end_us=ring_end_us,
             peak_threshold_fraction=peak_threshold_fraction,
             min_peak_distance_us=min_peak_distance_us,
+            start_after_peak=start_after_peak,
         )
 
     with tab_export:
@@ -221,6 +231,7 @@ def run_app() -> None:
             ring_end_us=ring_end_us,
             peak_threshold_fraction=peak_threshold_fraction,
             min_peak_distance_us=min_peak_distance_us,
+            start_after_peak=start_after_peak,
         )
 
     with tab_header:

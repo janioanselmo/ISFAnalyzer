@@ -7,10 +7,11 @@ import streamlit as st
 from ensaisf.application.metrics_tables import (
     build_ring_metrics_table,
     build_waveform_metrics_table,
+    rise_in_window_count,
 )
 from ensaisf.channels import sort_items_by_pulse
 from ensaisf.infrastructure.csv_exporter import waveform_csv_bytes
-from ensaisf.presentation.formatting import _find_item_by_name, _select_signal_name
+from ensaisf.presentation.formatting import RISE_IN_WINDOW, _find_item_by_name, _select_signal_name
 
 
 def render_export_page(
@@ -24,6 +25,7 @@ def render_export_page(
     ring_end_us: float,
     peak_threshold_fraction: float,
     min_peak_distance_us: float,
+    start_after_peak: bool = False,
 ) -> None:
     st.subheader("Exportação")
     st.caption(
@@ -42,6 +44,7 @@ def render_export_page(
         ring_end_us,
         peak_threshold_fraction,
         min_peak_distance_us,
+        start_after_peak,
     )
 
     if st.button("Gerar métricas para exportação", key="prepare_export_metrics_v035"):
@@ -60,9 +63,11 @@ def render_export_page(
             resistance_ohm=resistance_ohm,
             peak_threshold_fraction=peak_threshold_fraction,
             min_peak_distance_us=min_peak_distance_us,
+            start_after_peak=start_after_peak,
         )
         st.session_state["export_metrics_csv_v035"] = metrics_df.to_csv(index=False).encode("utf-8")
         st.session_state["export_ring_metrics_csv_v035"] = ring_metrics_df.to_csv(index=False).encode("utf-8")
+        st.session_state["export_ring_rising_count"] = rise_in_window_count(ring_metrics_df)
         st.session_state["export_metrics_signature"] = metrics_signature
 
     if st.session_state.get("export_metrics_signature") == metrics_signature:
@@ -80,6 +85,9 @@ def render_export_page(
             mime="text/csv",
             key="download_ring_metrics_v035",
         )
+        rising = st.session_state.get("export_ring_rising_count", 0)
+        if rising:
+            st.warning(RISE_IN_WINDOW.format(count=rising, total=len(waveforms)))
     else:
         st.info(
             "Clique em 'Gerar métricas para exportação' quando precisar dos CSVs de métricas. "
