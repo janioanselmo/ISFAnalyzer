@@ -1,38 +1,17 @@
 from __future__ import annotations
 
-from pathlib import Path
-import hashlib
-
-import numpy as np
-import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
-try:
-    from streamlit_image_coordinates import streamlit_image_coordinates
-except ImportError:  # optional component; app still runs without image-click selection
-    streamlit_image_coordinates = None
+from ensaisf.application.metrics_tables import build_waveform_metrics_table
+from ensaisf.channels import names_for_role, sort_items_by_pulse
+from ensaisf.presentation.formatting import (
+    _find_item_by_name,
+    _format_metric,
+    _format_signal_label,
+    _select_signal_name,
+)
+from ensaisf.presentation.plots import plot_waveforms
 
-from ensaisf.application.metrics_tables import *
-from ensaisf.application.power_analysis import *
-from ensaisf.channels import (
-    matching_current_for_voltage,
-    names_for_role,
-    sort_items_by_pulse,
-)
-from ensaisf.domain.channel_metrics import *
-from ensaisf.domain.envelope_analysis import *
-from ensaisf.infrastructure.csv_exporter import *
-from ensaisf.presentation.formatting import *
-from ensaisf.presentation.plots import *
-from ensaisf.presentation.theme import ENVELOPE_IMAGE_MAX_POINTS, POWER_PLOT_MAX_POINTS
-from ensaisf.analysis import (
-    compare_ringdown_metrics,
-    decimate_for_plot,
-    resonance_shift_score,
-    ringdown_metrics,
-    waveform_similarity_metrics,
-)
 
 def render_signals_page(
     *,

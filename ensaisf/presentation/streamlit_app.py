@@ -1,51 +1,18 @@
 from __future__ import annotations
 
-from pathlib import Path
-import hashlib
-
-import numpy as np
-import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
-try:
-    from streamlit_image_coordinates import streamlit_image_coordinates
-except ImportError:  # optional component; app still runs without image-click selection
-    streamlit_image_coordinates = None
-
-from ensaisf.application.metrics_tables import *
-from ensaisf.application.power_analysis import *
-from ensaisf.channels import (
-    classify_signal_name,
-    matching_current_for_voltage,
-    names_for_role,
-    role_counts,
-    sort_items_by_pulse,
+from ensaisf.channels import classify_signal_name
+from ensaisf.infrastructure.upload_loader import (
+    expand_uploaded_files,
+    parse_uploaded_file,
+    standardize_waveforms_by_group,
 )
-from ensaisf.domain.channel_metrics import *
-from ensaisf.domain.envelope_analysis import *
-from ensaisf.infrastructure.csv_exporter import *
-from ensaisf.infrastructure.upload_loader import *
-from ensaisf.presentation.formatting import *
-from ensaisf.presentation.plots import *
-from ensaisf.presentation.state import *
 from ensaisf.presentation.pages.analysis_page import render_analysis_page
 from ensaisf.presentation.pages.export_page import render_export_page
 from ensaisf.presentation.pages.header_page import render_header_page
-from ensaisf.presentation.theme import (
-    APP_VERSION,
-    ENVELOPE_IMAGE_MAX_POINTS,
-    POWER_PLOT_MAX_POINTS,
-    SERIES_COLORS_HEX,
-    SERIES_COLORS_RGB,
-)
-from ensaisf.analysis import (
-    compare_ringdown_metrics,
-    decimate_for_plot,
-    resonance_shift_score,
-    ringdown_metrics,
-    waveform_similarity_metrics,
-)
+from ensaisf.presentation.state import synchronize_file_dependent_state
+from ensaisf.presentation.theme import APP_VERSION, SERIES_COLORS_HEX, SERIES_COLORS_RGB
 
 
 def run_app() -> None:
@@ -206,37 +173,6 @@ def run_app() -> None:
                 st.caption(
                     f"Padronização desativada. Menor série detectada: {common_group_count} TXXXX."
                 )
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     synchronize_file_dependent_state([item["name"] for item in waveforms])
 

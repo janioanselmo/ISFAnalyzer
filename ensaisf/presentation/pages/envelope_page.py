@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-from pathlib import Path
 import hashlib
 
 import numpy as np
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
 try:
@@ -13,30 +11,28 @@ try:
 except ImportError:  # optional component; app still runs without image-click selection
     streamlit_image_coordinates = None
 
-from ensaisf.application.metrics_tables import *
-from ensaisf.application.power_analysis import *
-from ensaisf.channels import (
-    matching_current_for_voltage,
-    names_for_role,
-    sort_items_by_pulse,
+from ensaisf.channels import names_for_role
+from ensaisf.domain.envelope_analysis import (
+    auto_select_positive_peak_ids,
+    fit_selected_envelope_only,
+    per_signal_detection_diagnostic,
 )
-from ensaisf.domain.channel_metrics import *
-from ensaisf.domain.envelope_analysis import *
-from ensaisf.infrastructure.csv_exporter import *
-from ensaisf.presentation.formatting import *
-from ensaisf.presentation.plots import *
-from ensaisf.presentation.theme import (
-    ENVELOPE_IMAGE_MAX_POINTS,
-    POWER_PLOT_MAX_POINTS,
-    SERIES_COLORS_HEX,
+from ensaisf.presentation.envelope_view import (
+    _auto_selection_signature,
+    _auto_selection_signature_key,
+    _multi_image_click_version_key,
+    _multi_last_click_key,
+    build_multi_clickable_waveform_image,
+    cached_dominant_positive_peaks,
+    compact_metrics_table,
+    selected_peak_ids_for_file,
+    set_selected_peak_ids_for_file,
+    toggle_multi_peak_selection_from_image_click,
 )
-from ensaisf.analysis import (
-    compare_ringdown_metrics,
-    decimate_for_plot,
-    resonance_shift_score,
-    ringdown_metrics,
-    waveform_similarity_metrics,
-)
+from ensaisf.presentation.formatting import _format_signal_label
+from ensaisf.presentation.plots import plot_envelope_comparison
+from ensaisf.presentation.theme import ENVELOPE_IMAGE_MAX_POINTS, SERIES_COLORS_HEX
+
 
 def render_envelope_page(
     *,
