@@ -24,10 +24,11 @@ A versão `v0.5.4` mantém a arquitetura modular e ajusta a visualização da en
 - Correção de baseline e métricas de forma de onda.
 - Operações de análise para **Sinais**, **Envelope**, **Comparação** e **Potência**, com seleção automática CH1/CH2.
 - Detecção de picos de ringdown por arquivo antes da sobreposição visual.
+- Limites do detector de cristas ajustáveis no Envelope. Em corrente, o piso vem do ruído e da resolução do arquivo, e não de um valor fixo em volts.
 - Seleção automática ou manual de picos no Envelope, por padrão usando os **3 picos finais** do sinal e desenhando a envoltória ajustada no mesmo eixo do gráfico principal.
 - Comparação normalizada entre curvas, incluindo Tensão×Corrente, Corrente×Corrente e Tensão×Tensão.
 - Métricas de deslocamento de ressonância, similaridade e decaimento.
-- Análise de potência para pares tensão/corrente com seletor restrito a CH1=tensão e CH2=corrente. Trocar a tensão traz a corrente do mesmo pulso e da mesma pasta; pares de pulsos ou pastas diferentes geram aviso, e só o intervalo de tempo comum aos dois canais entra na energia.
+- Análise de potência para pares tensão/corrente com seletor restrito a CH1=tensão e CH2=corrente. Trocar a tensão traz a corrente do mesmo pulso e da mesma pasta; pares de pulsos ou pastas diferentes geram aviso, e só o intervalo de tempo comum aos dois canais entra na energia. É possível remover o offset de V e I e integrar só um trecho; a energia com e sem offset aparece sempre.
 - Estatísticas de sequência para decaimento médio de tensão e acréscimo médio de corrente, calculadas por pasta.
 - Padronização opcional de séries por pasta, mantendo os primeiros N `TXXXX` comuns quando uma pasta tem mais aquisições que outra.
 - Exportação e inspeção de metadados/cabeçalho bruto dos arquivos. Energia resistiva (V²/R) e campo elétrico ficam vazios nas tabelas de canais de corrente.
@@ -92,7 +93,7 @@ No Linux/macOS:
 
 1. Carregue arquivos `.ISF` diretamente ou qualquer `.ZIP` contendo arquivos `.ISF`. O app não depende de um ZIP específico; ele preserva o nome do ZIP e o caminho interno para evitar colisões de nomes iguais.
 2. Se houver pastas/grupos com quantidades diferentes de aquisições, mantenha **Padronizar quantidade por pasta/grupo** ativo para usar os primeiros N `TXXXX` comuns em cada grupo. Esse N é calculado dinamicamente para cada carga.
-3. Ajuste a janela de ringing, o limiar de pico e a distância mínima entre picos.
+3. Ajuste a janela de ringing, o limiar de pico e a distância mínima entre picos. A janela padrão (−100 a 500 µs) inclui a subida do sinal: para as métricas de ringing da Comparação e da Exportação medirem só o decaimento, marque **Começar no maior pico de cada arquivo**.
 4. Use a seleção automática para iniciar com os **3 picos finais** por curva. Esse é o padrão recomendado para o ringdown final.
 5. Clique em um pico selecionado para removê-lo ou em um candidato para adicioná-lo.
 6. O gráfico do item 2 mostra a onda completa, os picos selecionados e, quando houver ajuste válido, a envoltória em vermelho. Essa linha agora é ajustada usando as coordenadas dos picos selecionados, não a proeminência pico-vale; o item 3 continua separado para resumo e comparação numérica.
@@ -117,7 +118,10 @@ O detector validado em `v0.3.24` processa cada forma de onda individualmente, id
 - A aplicação é local; os arquivos enviados pelo usuário são processados no ambiente Streamlit em execução.
 - A seleção por clique no Envelope depende de `streamlit-image-coordinates`. Sem esse pacote, o app continua abrindo, mas a seleção por clique fica indisponível.
 - O início dos dados em `:CURVE #<n><tamanho>` é calculado pelo número de dígitos do tamanho. Antes, quando os primeiros bytes da onda coincidiam com dígitos ASCII (0x30 a 0x39), amostras eram perdidas ou a onda inteira saía errada, sem aviso.
-- Arquivos `.ISF` com cabeçalhos incompletos ou formatos binários não previstos podem gerar erro de parsing.
+- Arquivos `.ISF` com cabeçalhos incompletos ou formatos binários não previstos podem gerar erro de parsing. Arquivos com menos amostras do que o cabeçalho declara são lidos com aviso.
+- O decremento logarítmico é a mediana de todos os pares de picos, um por ciclo, do maior até o nível do ruído (8 vezes o desvio do trecho antes do disparo). O valor da definição anterior, que só contava os pares em queda e por isso via decaimento até onde não havia, continua na coluna `log_decrement_so_quedas`.
+- Com ruído, as últimas cristas de tensão podem medir o próprio ruído e aumentar τ. Veja a opção **Ignorar, também em tensão, as cristas no nível do ruído** em **Limites do detector de cristas**.
+- Cristas em zero ou abaixo dele ficam fora do ajuste da envoltória, com aviso.
 - Para manter reprodutibilidade, registre a versão do app, os parâmetros da janela de análise e os arquivos usados na validação.
 
 ### Licença
@@ -132,7 +136,7 @@ Distribuído sob **MIT**. Veja [`LICENSE`](./LICENSE).
 
 **ISF Analyzer** reads Tektronix `.ISF` binary waveform files, converts them to physical units, and provides a Streamlit interface for signal inspection, comparison, and metric extraction. The main workflow targets pulse, ringing and ringdown analysis with configurable windows, visual peak selection, and per-file diagnostics.
 
-Version `v0.5.2` keeps the modular architecture and fixes the Envelope workflow to use the signal final three peaks by default. Version `v0.5.0` reorganized the project into a DDD/Clean Architecture-inspired modular layout: `app.py` is only the entry point; file loading lives in `infrastructure/`; scientific calculations live in `domain/` and `application/`; and the Streamlit UI lives in `presentation/`.
+Version `v0.5.4` keeps the modular architecture and adjusts the envelope display: the red line now passes through the selected maxima of the resonant lobes; the exponential tau/R² metrics remain in the numerical summary. Version `v0.5.0` reorganized the project into a DDD/Clean Architecture-inspired modular layout: `app.py` is only the entry point; file loading lives in `infrastructure/`; scientific calculations live in `domain/` and `application/`; and the Streamlit UI lives in `presentation/`.
 
 ### Features
 
@@ -142,10 +146,11 @@ Version `v0.5.2` keeps the modular architecture and fixes the Envelope workflow 
 - Baseline correction and waveform metrics.
 - Analysis operations for **Signals**, **Envelope**, **Comparison**, and **Power**, with automatic CH1/CH2 selection.
 - Per-file ringdown peak detection before visual overlay.
+- Adjustable limits for the Envelope crest detector. For current, the floor comes from the noise and resolution of the file, not from a fixed value in volts.
 - Automatic or manual peak selection in the Envelope workflow, using the **final three peaks** by default and overlaying the fitted envelope on the main selection graph.
 - Normalized curve comparison, including Voltage×Current, Current×Current, and Voltage×Voltage.
 - Resonance shift, similarity, and decay metrics.
-- Power analysis for voltage/current pairs with selectors restricted to CH1=voltage and CH2=current. Changing the voltage brings the current of the same pulse and folder; pairs from different pulses or folders raise a warning, and only the time interval shared by both channels counts toward energy.
+- Power analysis for voltage/current pairs with selectors restricted to CH1=voltage and CH2=current. Changing the voltage brings the current of the same pulse and folder; pairs from different pulses or folders raise a warning, and only the time interval shared by both channels counts toward energy. The V and I offset can be removed and a single stretch integrated; the energy with and without offset is always shown.
 - Pulse-sequence statistics for mean voltage-amplitude decay and mean current-amplitude increase, computed per folder.
 - Optional per-folder sequence standardization, keeping the first common `TXXXX` acquisitions when one folder has more captures than another.
 - Export plus metadata/raw-header inspection. Resistive energy (V²/R) and electric field are left empty in the tables for current channels.
@@ -210,7 +215,7 @@ On Linux/macOS:
 
 1. Upload `.ISF` files directly or a `.ZIP` containing folders, for example `1 Pulse/T0000CH1.ISF` and `8 Pulse/T0000CH1.ISF`.
 2. If folders have different acquisition counts, keep **Padronizar quantidade por pasta** enabled to use the first common N `TXXXX` acquisitions per folder.
-3. Adjust the ringing window, peak threshold, and minimum peak distance.
+3. Adjust the ringing window, peak threshold, and minimum peak distance. The default window (−100 to 500 µs) includes the signal rise: for the ringing metrics in Comparison and Export to measure only the decay, check **Começar no maior pico de cada arquivo** (start at the largest peak of each file).
 4. Use automatic selection to start with the **final three peaks** per curve. This is the recommended default for the final ringdown.
 5. Click a selected peak to remove it, or a candidate peak to add it.
 6. The item-2 graph shows the full waveform, selected peaks, and the fitted envelope in red when available. The red curve is now fitted from the selected peak coordinates, not from peak-to-valley prominence; item 3 remains separated for summary and numerical comparison.
@@ -235,7 +240,10 @@ The detector validated in `v0.3.24` processes each waveform independently, ident
 - The application is local; uploaded files are processed by the running Streamlit environment.
 - Click-based Envelope selection depends on `streamlit-image-coordinates`. Without it, the app still runs, but click selection is unavailable.
 - The data start in `:CURVE #<n><length>` is computed from the number of length digits. Previously, when the first waveform bytes matched ASCII digits (0x30 to 0x39), samples were lost or the whole waveform came out wrong, with no warning.
-- `.ISF` files with incomplete headers or unsupported binary formats may raise parsing errors.
+- `.ISF` files with incomplete headers or unsupported binary formats may raise parsing errors. Files with fewer samples than the header declares are read with a warning.
+- The logarithmic decrement is the median of all peak pairs, one per cycle, from the largest peak down to the noise level (8 times the deviation of the stretch before the trigger). The former definition counted only decreasing pairs, so it saw decay even where there was none; its value remains in the column `log_decrement_so_quedas`.
+- With noise, the last voltage crests may measure the noise itself and increase τ. See the option **Ignorar, também em tensão, as cristas no nível do ruído** (ignore noise-level crests in voltage too) under **Limites do detector de cristas**.
+- Crests at or below zero are left out of the envelope fit, with a warning.
 - For reproducibility, record the app version, analysis-window parameters, and files used for validation.
 
 ### License

@@ -68,3 +68,31 @@ def test_truncated_file_is_reported(app):
     app.file_uploader[0].set_value(files).run()
     assert not app.exception
     assert [w.value.count("T0000CH1.isf: 5901 de 6001") for w in app.warning] == [1]
+
+
+def test_ringing_warning_goes_away_when_the_window_starts_at_the_peak(app):
+    def rise_warnings():
+        return [w.value for w in app.warning if "antes do maior pico" in w.value]
+
+    app.radio(key="signal_analysis_mode_v035").set_value("Comparação").run()
+    app.selectbox(key="comparison_kind_v040").set_value("Tensão × Tensão").run()
+    app.button(key="prepare_export_metrics_v035").click().run()
+    assert ["2 de 2" in rise_warnings()[0], "4 de 4" in rise_warnings()[1]] == [True, True]
+    app.checkbox(key="sidebar_ring_start_after_peak").check().run()
+    app.button(key="prepare_export_metrics_v035").click().run()
+    assert not app.exception
+    assert rise_warnings() == []
+
+
+def test_crest_detector_limits_change_the_selection(app):
+    app.radio(key="signal_analysis_mode_v035").set_value("Envelope").run()
+
+    def candidates():
+        return next(d.value for d in app.dataframe if "candidatos_crista" in d.value)["candidatos_crista"].tolist()
+
+    before = candidates()
+    app.number_input(key="envelope_voltage_floor").set_value(100.0).run()
+    app.checkbox(key="envelope_reject_noise").check().run()
+    assert not app.exception
+    after = candidates()
+    assert sum(after) < sum(before)
