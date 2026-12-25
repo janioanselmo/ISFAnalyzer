@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import streamlit as st
 
+from ensaisf.analysis import waveform_similarity_metrics
 from ensaisf.application.power_analysis import PowerAnalysis, analyze_power
 from ensaisf.presentation.envelope_view import _multi_image_click_version_key
 from ensaisf.utils.bounded_cache import remember
@@ -9,6 +10,7 @@ from ensaisf.utils.bounded_cache import remember
 
 # Cada análise guarda cinco vetores do tamanho do registro (40 MB com 1 milhão de pontos).
 POWER_CACHE_ITEMS = 4
+SIMILARITY_CACHE_ITEMS = 32  # só números
 
 
 def get_power_analysis_cached(
@@ -43,6 +45,41 @@ def get_power_analysis_cached(
             end_us=end_us,
         )
         remember(cache, key, result, POWER_CACHE_ITEMS)
+    return cache[key]
+
+
+def get_similarity_cached(
+    before_item: dict,
+    after_item: dict,
+    *,
+    start_us: float | None = None,
+    end_us: float | None = None,
+    baseline_mode: str = "t<0",
+) -> dict:
+    """Cache the comparison of two whole records during Streamlit reruns."""
+    cache = st.session_state.setdefault("_similarity_cache", {})
+    key = (
+        before_item["name"],
+        before_item.get("data_hash"),
+        after_item["name"],
+        after_item.get("data_hash"),
+        start_us,
+        end_us,
+        baseline_mode,
+    )
+    if key not in cache:
+        result = waveform_similarity_metrics(
+            before_item["name"],
+            before_item["time_s"],
+            before_item["value"],
+            after_item["name"],
+            after_item["time_s"],
+            after_item["value"],
+            start_us=start_us,
+            end_us=end_us,
+            baseline_mode=baseline_mode,
+        )
+        remember(cache, key, result, SIMILARITY_CACHE_ITEMS)
     return cache[key]
 
 

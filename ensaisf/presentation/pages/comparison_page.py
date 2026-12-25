@@ -7,7 +7,6 @@ from ensaisf.analysis import (
     compare_ringdown_metrics,
     resonance_shift_score,
     ringdown_metrics,
-    waveform_similarity_metrics,
 )
 from ensaisf.application.metrics_tables import (
     add_ring_start_option,
@@ -24,6 +23,7 @@ from ensaisf.presentation.formatting import (
     ring_start_text,
 )
 from ensaisf.presentation.plots import plot_sequence_trend, plot_waveforms
+from ensaisf.presentation.state import get_similarity_cached
 
 
 def render_comparison_page(
@@ -124,13 +124,9 @@ def render_comparison_page(
             after_item = _find_item_by_name(waveforms, after_name)
             same_role = before_item.get("role") == after_item.get("role") and before_item.get("role") != "unknown"
 
-            similarity = waveform_similarity_metrics(
-                before_name,
-                before_item["time_s"],
-                before_item["value"],
-                after_name,
-                after_item["time_s"],
-                after_item["value"],
+            similarity = get_similarity_cached(
+                before_item,
+                after_item,
                 start_us=cmp_start_us,
                 end_us=cmp_end_us,
                 baseline_mode=baseline_mode,

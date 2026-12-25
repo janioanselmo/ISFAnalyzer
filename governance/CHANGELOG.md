@@ -11,6 +11,7 @@
 - Envelope, current channels: the crest floor follows the noise and the ADC resolution instead of 8 V, so currents of a few amperes now have crests and a time constant. Voltage records keep the floor of 8 V, except when no lobe reaches it.
 - Envelope fit: crests at or below zero are left out, with a warning, instead of entering with their absolute value.
 - V-I metrics (delay, impedance, phase) use every sample instead of a decimated copy.
+- Comparison of two curves (correlation, NRMSE, differences, delay): records with more than 50,000 points are compared at every sample instead of one in N. Shorter records keep the same numbers.
 
 ### New options (defaults keep the former results)
 

@@ -935,6 +935,10 @@ def ringdown_peak_table(
     return df
 
 
+# Records above this size used to be compared at one sample in N.
+REDUCED_COMPARISON_POINTS = 50_000
+
+
 def common_grid_for_comparison(
     t_a: np.ndarray,
     y_a: np.ndarray,
@@ -942,9 +946,12 @@ def common_grid_for_comparison(
     y_b: np.ndarray,
     start_us: float | None = None,
     end_us: float | None = None,
-    max_points: int = 50_000,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Interpolate two waveforms onto a common time grid."""
+    """Interpolate two waveforms onto a common time grid.
+
+    The grid keeps the sampling step of the coarser record: a fixed limit of points
+    folded noise into the comparison and hid delays shorter than the grid step.
+    """
     start_s = max(float(t_a[0]), float(t_b[0]))
     end_s = min(float(t_a[-1]), float(t_b[-1]))
     if start_us is not None:
@@ -959,8 +966,13 @@ def common_grid_for_comparison(
     dt_a = float(np.median(np.diff(t_a))) if len(t_a) > 1 else np.inf
     dt_b = float(np.median(np.diff(t_b))) if len(t_b) > 1 else np.inf
     dt = max(dt_a, dt_b)
-    n_points = int(np.floor((end_s - start_s) / dt)) + 1 if dt > 0 and np.isfinite(dt) else 0
-    n_points = max(2, min(max_points, n_points))
+    steps = (end_s - start_s) / dt if dt > 0 and np.isfinite(dt) else -1.0
+    n_points = int(np.floor(steps)) + 1
+    if n_points > REDUCED_COMPARISON_POINTS:
+        # Rounding may leave steps just below an integer. The grid would then fall between
+        # the samples and average them. Shorter records keep the former count, and results.
+        n_points = int(np.floor(steps + 0.05)) + 1
+    n_points = max(2, n_points)
     t_grid = np.linspace(start_s, end_s, n_points)
     ya = np.interp(t_grid, t_a, y_a)
     yb = np.interp(t_grid, t_b, y_b)
@@ -1019,7 +1031,6 @@ def waveform_similarity_metrics(
     start_us: float | None = None,
     end_us: float | None = None,
     baseline_mode: str = "t<0",
-    max_points: int = 50_000,
 ) -> dict:
     """Compare two waveforms in a selected interval."""
     y_before, _ = subtract_baseline(time_before_s, value_before, mode=baseline_mode)
@@ -1031,7 +1042,6 @@ def waveform_similarity_metrics(
         y_after,
         start_us=start_us,
         end_us=end_us,
-        max_points=max_points,
     )
     if len(t) < 4:
         return {
