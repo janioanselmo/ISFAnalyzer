@@ -122,6 +122,7 @@ O detector validado em `v0.3.24` processa cada forma de onda individualmente, id
 - O decremento logarítmico padrão só conta os pares de picos em queda e, com ruído, vê decaimento até onde não há. A opção **Decremento com todos os pares de picos** conta todos, um por ciclo, do maior até o nível do ruído (8 vezes o desvio do trecho antes do disparo), e muda também o amortecimento e o Q. A exportação traz sempre os dois: `log_decrement_so_quedas` e `log_decrement_todos_os_pares`.
 - Com ruído, as últimas cristas de tensão podem medir o próprio ruído e aumentar τ. Veja a opção **Ignorar, também em tensão, as cristas no nível do ruído** em **Limites do detector de cristas**.
 - Cristas em zero ou abaixo dele ficam fora do ajuste da envoltória, com aviso.
+- As duas opções que mudam resultados ficam registradas na tela e na última coluna dos CSVs: `opcao_offset` (`mantido` ou `removido`) no V-I-P e `opcao_inicio_ringing` (`inicio_da_janela` ou `maior_pico`) nas métricas de ringing e na comparação entre sinais do mesmo tipo.
 - Para manter reprodutibilidade, registre a versão do app, os parâmetros da janela de análise e os arquivos usados na validação.
 
 ### Licença
@@ -244,6 +245,7 @@ The detector validated in `v0.3.24` processes each waveform independently, ident
 - The default logarithmic decrement counts only decreasing peak pairs and, with noise, sees decay even where there is none. The option **Decremento com todos os pares de picos** (decrement from all peak pairs) counts every pair, one peak per cycle, from the largest down to the noise level (8 times the deviation of the stretch before the trigger), and also changes damping and Q. The export always carries both: `log_decrement_so_quedas` and `log_decrement_todos_os_pares`.
 - With noise, the last voltage crests may measure the noise itself and increase τ. See the option **Ignorar, também em tensão, as cristas no nível do ruído** (ignore noise-level crests in voltage too) under **Limites do detector de cristas**.
 - Crests at or below zero are left out of the envelope fit, with a warning.
+- The two options that change results are recorded on screen and in the last column of the CSV files: `opcao_offset` (`mantido`, kept, or `removido`, removed) in V-I-P, and `opcao_inicio_ringing` (`inicio_da_janela`, window start, or `maior_pico`, largest peak) in the ringing metrics and in the comparison between signals of the same type.
 - For reproducibility, record the app version, analysis-window parameters, and files used for validation.
 
 ### License

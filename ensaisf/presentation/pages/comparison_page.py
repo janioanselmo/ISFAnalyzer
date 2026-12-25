@@ -9,7 +9,11 @@ from ensaisf.analysis import (
     ringdown_metrics,
     waveform_similarity_metrics,
 )
-from ensaisf.application.metrics_tables import build_waveform_metrics_table, rise_in_window_count
+from ensaisf.application.metrics_tables import (
+    add_ring_start_option,
+    build_waveform_metrics_table,
+    rise_in_window_count,
+)
 from ensaisf.channels import names_for_role, sort_items_by_pulse
 from ensaisf.domain.channel_metrics import sequence_trend_table
 from ensaisf.presentation.formatting import (
@@ -17,6 +21,7 @@ from ensaisf.presentation.formatting import (
     _find_item_by_name,
     _format_metric,
     _select_signal_name,
+    ring_start_text,
 )
 from ensaisf.presentation.plots import plot_sequence_trend, plot_waveforms
 
@@ -163,6 +168,8 @@ def render_comparison_page(
                     st.warning(RISE_IN_WINDOW.format(count=rising, total=2))
                 compare_df = compare_ringdown_metrics(before_ring, after_ring)
                 shift_score = resonance_shift_score(compare_df)
+                compare_df = add_ring_start_option(compare_df, start_after_peak)
+                st.caption(ring_start_text(start_after_peak))
 
                 cols = st.columns(5)
                 metric_map = {row["metrica"]: row["delta_percent"] for _, row in compare_df.iterrows()}

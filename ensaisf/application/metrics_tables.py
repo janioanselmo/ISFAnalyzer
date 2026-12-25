@@ -36,6 +36,11 @@ def build_waveform_metrics_table(
     return rows, add_channel_columns(metrics_dataframe(rows), waveforms)
 
 
+def add_ring_start_option(table: pd.DataFrame, start_after_peak: bool) -> pd.DataFrame:
+    """Record, as the last column, where the ringing window was told to start."""
+    return table.assign(opcao_inicio_ringing="maior_pico" if start_after_peak else "inicio_da_janela")
+
+
 def build_ring_metrics_table(
     waveforms: list[dict],
     ring_start_us: float,
@@ -64,7 +69,8 @@ def build_ring_metrics_table(
         for item in waveforms
     ]
     _blank_voltage_only_metrics(rows, waveforms, ("ring_energy_resistive_j",))
-    return rows, add_channel_columns(metrics_dataframe(rows), waveforms)
+    table = add_channel_columns(metrics_dataframe(rows), waveforms)
+    return rows, add_ring_start_option(table, start_after_peak)
 
 
 def rise_in_window_count(ring_metrics: pd.DataFrame) -> int:

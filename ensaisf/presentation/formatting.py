@@ -53,6 +53,12 @@ def _select_signal_name(
     )
 
 
+def ring_start_text(start_after_peak: bool) -> str:
+    """Say which start of the ringing window the results on screen used."""
+    used = "do maior pico de cada arquivo" if start_after_peak else "do início da janela escolhida"
+    return f"Opção usada nas métricas de ringing: medida a partir {used}."
+
+
 RISE_IN_WINDOW = (
     "Em {count} de {total} arquivos a janela de ringing começa antes do maior pico. A subida entra então no ajuste "
     "de τ, na energia e no RMS, e τ pode sair muito maior que o real ou vazio. Para medir só o decaimento, marque "

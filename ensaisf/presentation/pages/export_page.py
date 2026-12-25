@@ -11,7 +11,12 @@ from ensaisf.application.metrics_tables import (
 )
 from ensaisf.channels import sort_items_by_pulse
 from ensaisf.infrastructure.csv_exporter import waveform_csv_bytes
-from ensaisf.presentation.formatting import RISE_IN_WINDOW, _find_item_by_name, _select_signal_name
+from ensaisf.presentation.formatting import (
+    RISE_IN_WINDOW,
+    _find_item_by_name,
+    _select_signal_name,
+    ring_start_text,
+)
 
 
 def render_export_page(
@@ -88,6 +93,7 @@ def render_export_page(
             mime="text/csv",
             key="download_ring_metrics_v035",
         )
+        st.caption(ring_start_text(start_after_peak))
         rising = st.session_state.get("export_ring_rising_count", 0)
         if rising:
             st.warning(RISE_IN_WINDOW.format(count=rising, total=len(waveforms)))

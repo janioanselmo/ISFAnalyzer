@@ -141,6 +141,8 @@ def render_power_page(
             st.warning(offset_text + " A diferença passa de 5%: confira qual das duas vale para este ensaio.")
         else:
             st.caption(offset_text)
+        used = "com o offset de V e I removido" if remove_offset else "com os sinais como medidos, sem remover o offset"
+        st.caption(f"Opção usada nos resultados abaixo e no CSV: {used}.")
 
         cols = st.columns(6)
         cols[0].metric("Imax", _format_metric(vi.get("i_max"), "A"))
@@ -189,7 +191,10 @@ def render_power_page(
             round(float(current_scale), 12),
         )
         if st.button("Preparar CSV V-I-P", key="prepare_power_csv_v037"):
-            st.session_state["power_vip_csv"] = (csv_key, vip_csv_bytes(t, v, i, p))
+            st.session_state["power_vip_csv"] = (
+                csv_key,
+                vip_csv_bytes(t, v, i, p, remove_offset=remove_offset),
+            )
         if st.session_state.get("power_vip_csv", (None,))[0] == csv_key:
             st.download_button(
                 "Baixar V-I-P em CSV",

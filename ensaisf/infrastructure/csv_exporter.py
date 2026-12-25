@@ -15,7 +15,10 @@ def waveform_csv_bytes(item: dict) -> bytes:
     return df.to_csv(index=False).encode("utf-8")
 
 
-def vip_csv_bytes(t: np.ndarray, v: np.ndarray, i: np.ndarray, p: np.ndarray) -> bytes:
+def vip_csv_bytes(
+    t: np.ndarray, v: np.ndarray, i: np.ndarray, p: np.ndarray, *, remove_offset: bool
+) -> bytes:
+    """V-I-P samples; the last column tells whether the offset was removed from them."""
     df = pd.DataFrame(
         {
             "tempo_s": t,
@@ -23,6 +26,7 @@ def vip_csv_bytes(t: np.ndarray, v: np.ndarray, i: np.ndarray, p: np.ndarray) ->
             "tensao_v": v,
             "corrente_a": i,
             "potencia_w": p,
+            "opcao_offset": "removido" if remove_offset else "mantido",
         }
     )
     return df.to_csv(index=False).encode("utf-8")

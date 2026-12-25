@@ -19,6 +19,11 @@
 - Logarithmic decrement from every pair of peaks, one per cycle, from the largest one down to 8 times the noise. The default only counts decreasing pairs and so sees decay even where there is none. The option also changes damping and Q; both values are always exported (`log_decrement_so_quedas`, `log_decrement_todos_os_pares`).
 - Envelope: voltage crest floor, accepted crest period, rejection of noise-level crests in voltage, and logarithmic scale (the checkbox had no effect before).
 
+### Options recorded with the results (no calculation changes)
+
+- Power: the page says whether the offset was removed, and the V-I-P CSV has a new last column `opcao_offset` (`mantido` or `removido`).
+- Ringing: Comparison and Export say where the measurement starts, and both CSV files have a new last column `opcao_inicio_ringing` (`inicio_da_janela` or `maior_pico`).
+
 ### Internal
 
 - Calculation layers no longer import Streamlit; functions never called were removed; session caches have a size limit.
