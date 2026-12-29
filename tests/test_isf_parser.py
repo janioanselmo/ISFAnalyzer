@@ -50,6 +50,14 @@ def test_truncated_file_is_flagged(missing_bytes, points):
     assert wave.metadata["points_declared"] == 10
 
 
+@pytest.mark.parametrize("values, dtype, clipped", [
+    ([0, 126, -126], "i1", 0), ([127, -127, 5], "i1", 2),
+    ([126 * 256, -126 * 256], ">i2", 0), ([127 * 256, -127 * 256, 5], ">i2", 2),
+])
+def test_samples_at_the_scale_limit_are_counted(values, dtype, clipped):
+    assert read_isf_bytes(_isf(np.array(values, dtype=dtype))).metadata["clipped_points"] == clipped
+
+
 def test_trailing_bytes_are_not_samples():
     wave = read_isf_bytes(_isf(np.arange(10, dtype=">i2")) + b"\n")
     assert wave.metadata["points"] == 10

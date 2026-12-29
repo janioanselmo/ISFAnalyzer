@@ -119,6 +119,7 @@ O detector validado em `v0.3.24` processa cada forma de onda individualmente, id
 - A seleção por clique no Envelope depende de `streamlit-image-coordinates`. Sem esse pacote, o app continua abrindo, mas a seleção por clique fica indisponível.
 - O início dos dados em `:CURVE #<n><tamanho>` é calculado pelo número de dígitos do tamanho. Antes, quando os primeiros bytes da onda coincidiam com dígitos ASCII (0x30 a 0x39), amostras eram perdidas ou a onda inteira saía errada, sem aviso.
 - Arquivos `.ISF` com cabeçalhos incompletos ou formatos binários não previstos podem gerar erro de parsing. Arquivos com menos amostras do que o cabeçalho declara são lidos com aviso.
+- Sinal que passa do limite da escala do osciloscópio é cortado na origem: o programa avisa quais arquivos têm amostras no limite, mas não recupera o pico.
 - O decremento logarítmico padrão só conta os pares de picos em queda e, com ruído, vê decaimento até onde não há. A opção **Decremento com todos os pares de picos** conta todos, um por ciclo, do maior até o nível do ruído (8 vezes o desvio do trecho antes do disparo), e muda também o amortecimento e o Q. A exportação traz sempre os dois: `log_decrement_so_quedas` e `log_decrement_todos_os_pares`.
 - Com ruído, as últimas cristas de tensão podem medir o próprio ruído e aumentar τ. Veja a opção **Ignorar, também em tensão, as cristas no nível do ruído** em **Limites do detector de cristas**.
 - Cristas em zero ou abaixo dele ficam fora do ajuste da envoltória, com aviso.
@@ -243,6 +244,7 @@ The detector validated in `v0.3.24` processes each waveform independently, ident
 - Click-based Envelope selection depends on `streamlit-image-coordinates`. Without it, the app still runs, but click selection is unavailable.
 - The data start in `:CURVE #<n><length>` is computed from the number of length digits. Previously, when the first waveform bytes matched ASCII digits (0x30 to 0x39), samples were lost or the whole waveform came out wrong, with no warning.
 - `.ISF` files with incomplete headers or unsupported binary formats may raise parsing errors. Files with fewer samples than the header declares are read with a warning.
+- A signal beyond the oscilloscope scale is clipped at the source: the program tells which files have samples at the limit, but cannot recover the peak.
 - The default logarithmic decrement counts only decreasing peak pairs and, with noise, sees decay even where there is none. The option **Decremento com todos os pares de picos** (decrement from all peak pairs) counts every pair, one peak per cycle, from the largest down to the noise level (8 times the deviation of the stretch before the trigger), and also changes damping and Q. The export always carries both: `log_decrement_so_quedas` and `log_decrement_todos_os_pares`.
 - With noise, the last voltage crests may measure the noise itself and increase τ. See the option **Ignorar, também em tensão, as cristas no nível do ruído** (ignore noise-level crests in voltage too) under **Limites do detector de cristas**.
 - Crests at or below zero are left out of the envelope fit, with a warning.

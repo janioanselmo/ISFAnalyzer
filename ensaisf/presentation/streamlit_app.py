@@ -194,6 +194,20 @@ def run_app() -> None:
             )
         )
 
+    clipped = [item for item in waveforms if item["metadata"].get("clipped_points")]
+    if clipped:
+        st.warning(
+            f"Sinal cortado em {len(clipped)} de {len(waveforms)} arquivos: passou do limite da escala do "
+            "osciloscópio. O pico real é maior, e pico, energia e resistência podem sair errados. "
+            "Meça de novo com mais unidades por divisão."
+        )
+        with st.expander("Ver os arquivos com sinal cortado"):
+            st.markdown(
+                "\n".join(
+                    f"- {item['name']}: {item['metadata']['clipped_points']} amostras no limite" for item in clipped
+                )
+            )
+
     if not group_summary_df.empty:
         with st.sidebar.expander("Resumo das pastas carregadas", expanded=False):
             st.dataframe(group_summary_df, width="stretch", height=180)

@@ -70,6 +70,20 @@ def test_truncated_file_is_reported(app):
     assert [w.value.count("T0000CH1.isf: 5901 de 6001") for w in app.warning] == [1]
 
 
+def test_clipped_file_is_reported(app):
+    assert not [w for w in app.warning if "Sinal cortado" in w.value]
+    limit = 127 * 256 * 0.001
+    files = [
+        ("T0000CH1.isf", isf_bytes(ringing(300)), "application/octet-stream"),
+        ("T0000CH2.isf", isf_bytes(np.clip(ringing(60), -limit, limit), scale=0.001, unit="A"),
+         "application/octet-stream"),
+    ]
+    app.file_uploader[0].set_value(files).run()
+    assert not app.exception
+    assert [w.value.count("Sinal cortado em 1 de 2 arquivos") for w in app.warning] == [1]
+    assert any("T0000CH2.isf" in m.value and "no limite" in m.value for m in app.markdown)
+
+
 def test_ringing_warning_goes_away_when_the_window_starts_at_the_peak(app):
     def rise_warnings():
         return [w.value for w in app.warning if "antes do maior pico" in w.value]

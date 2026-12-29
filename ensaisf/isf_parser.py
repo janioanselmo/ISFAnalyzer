@@ -88,6 +88,17 @@ def _raw_dtype(header: str, byte_count: int, bit_count: int) -> np.dtype:
     raise ValueError(f"Formato binário não tratado: BYT_N={byte_count}, BIT_N={bit_count}")
 
 
+def _count_clipped(raw: np.ndarray) -> int:
+    """Conta as amostras no limite da escala vertical, onde o osciloscópio corta o sinal.
+
+    O conversor tem 8 bits e vai de -127 a +127 em torno do centro; em 16 bits, os mesmos
+    passos vêm multiplicados por 256.
+    """
+    step = 2 ** (8 * raw.dtype.itemsize - 8)
+    center = 128 * step if raw.dtype.kind == "u" else 0
+    return int(np.count_nonzero((raw >= center + 127 * step) | (raw <= center - 127 * step)))
+
+
 def read_isf_bytes(data: bytes) -> IsfWaveform:
     """Lê bytes de um arquivo ISF e converte para tempo e amplitude.
 
@@ -138,6 +149,7 @@ def read_isf_bytes(data: bytes) -> IsfWaveform:
         "points": int(raw.size),
         "points_declared": int(declared_points),
         "truncated": bool(raw.size < declared_points),
+        "clipped_points": _count_clipped(raw),
         "byte_count": int(byte_count),
         "bit_count": int(bit_count),
         "x_increment_s": float(x_increment),
