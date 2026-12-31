@@ -13,6 +13,15 @@ def _blank_voltage_only_metrics(rows: list[dict], waveforms: list[dict], keys: t
             row.update({key: float("nan") for key in keys})
 
 
+def current_square_integral(comparison: pd.DataFrame, resistance_ohm: float) -> pd.DataFrame:
+    """Comparison of two currents: ∫i² in A²·s in place of V²/R energy; the percent change is the same."""
+    out = comparison.copy()
+    row = out["metrica"] == "ring_energy_resistive_j"
+    out.loc[row, ["before", "after", "delta"]] *= resistance_ohm
+    out.loc[row, "metrica"] = "ring_integral_i2_a2s"
+    return out
+
+
 def build_waveform_metrics_table(
     waveforms: list[dict],
     gap_mm: float,

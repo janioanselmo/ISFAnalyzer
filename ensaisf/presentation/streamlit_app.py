@@ -208,6 +208,13 @@ def run_app() -> None:
                 )
             )
 
+    if len(waveforms) < waveforms_raw_count:
+        st.warning(
+            f"Padronização por pasta: {waveforms_raw_count - len(waveforms)} de {waveforms_raw_count} arquivos "
+            f"ficaram fora da análise. Só entram os primeiros {common_group_count} TXXXX de cada pasta, a quantidade "
+            "da menor delas. Para usar todos, desmarque **Padronizar quantidade por pasta/grupo** na lateral."
+        )
+
     if not group_summary_df.empty:
         with st.sidebar.expander("Resumo das pastas carregadas", expanded=False):
             st.dataframe(group_summary_df, width="stretch", height=180)

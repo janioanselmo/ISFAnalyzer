@@ -32,14 +32,14 @@ def split_sequences_by_folder(data: pd.DataFrame, waveforms: list[dict]) -> list
     """Split one signal role into pulse sequences, one per source folder.
 
     TXXXX indices repeat across folders, so folders are separate experiments.
-    Exception: when every folder holds a single pulse, the folders together form
-    one sequence (one folder per acquisition).
+    Exception: when every folder holds a single pulse and all the pulses are
+    different, the folders together form one sequence (one folder per acquisition).
     """
     if data.empty:
         return []
     group_by_name = {item["name"]: item.get("source_group", "Arquivos avulsos") for item in waveforms}
     folders = data["arquivo"].map(group_by_name)
-    if folders.nunique() > 1 and folders.value_counts().max() == 1:
+    if folders.nunique() > 1 and folders.value_counts().max() == 1 and data["pulso"].is_unique:
         return [("Uma pasta por pulso", data)]
     return [(str(folder), data[folders == folder]) for folder in sorted(folders.dropna().unique())]
 

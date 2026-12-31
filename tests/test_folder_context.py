@@ -9,7 +9,7 @@ from ensaisf.analysis import align_current_to_voltage, cross_correlation_delay
 from ensaisf.application.metrics_tables import build_waveform_metrics_table
 from ensaisf.channels import classify_signal_name, matching_current_for_voltage
 from ensaisf.domain.channel_metrics import sequence_trend_table
-from ensaisf.infrastructure.upload_loader import _source_group_from_name
+from ensaisf.infrastructure.upload_loader import _source_group_from_name, standardize_waveforms_by_group
 from ensaisf.presentation.plots import plot_sequence_trend
 
 
@@ -68,6 +68,16 @@ def test_trend_keeps_one_folder_per_pulse_sequence():
     trend = sequence_trend_table(metrics(items), items)
     assert len(trend) == 1
     assert trend.iloc[0]["n_pulsos"] == 3
+
+
+def test_trend_does_not_join_experiments_cut_to_one_pulse():
+    items = [make_item(f"{folder}/T{k:04d}CH1.isf", 100 + 8 * k) for folder in "AB" for k in range(8)]
+    items.append(make_item("C/T0000CH1.isf", 20))
+    kept, _summary, count = standardize_waveforms_by_group(items)
+    assert (len(kept), count) == (3, 1)
+    df = metrics(kept)
+    assert sequence_trend_table(df, kept).empty
+    assert len(plot_sequence_trend(df, kept, "Tensão").data) == 3
 
 
 def test_resistive_energy_and_field_only_for_voltage():

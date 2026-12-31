@@ -11,6 +11,7 @@ from ensaisf.analysis import (
 from ensaisf.application.metrics_tables import (
     add_ring_start_option,
     build_waveform_metrics_table,
+    current_square_integral,
     rise_in_window_count,
 )
 from ensaisf.channels import names_for_role, sort_items_by_pulse
@@ -164,11 +165,13 @@ def render_comparison_page(
                     st.warning(RISE_IN_WINDOW.format(count=rising, total=2))
                 compare_df = compare_ringdown_metrics(before_ring, after_ring)
                 shift_score = resonance_shift_score(compare_df)
+                metric_map = {row["metrica"]: row["delta_percent"] for _, row in compare_df.iterrows()}
+                if before_item.get("role") == "current":
+                    compare_df = current_square_integral(compare_df, resistance_ohm)
                 compare_df = add_ring_start_option(compare_df, start_after_peak)
                 st.caption(ring_start_text(start_after_peak))
 
                 cols = st.columns(5)
-                metric_map = {row["metrica"]: row["delta_percent"] for _, row in compare_df.iterrows()}
                 cols[0].metric("Δ período", _format_metric(metric_map.get("period_peaks_us"), "%"))
                 cols[1].metric("Δ frequência", _format_metric(metric_map.get("freq_damped_khz"), "%"))
                 cols[2].metric("Δ τ", _format_metric(metric_map.get("tau_envelope_us"), "%"))

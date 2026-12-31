@@ -12,6 +12,8 @@
 - Envelope fit: crests at or below zero are left out, with a warning, instead of entering with their absolute value.
 - V-I metrics (delay, impedance, phase) use every sample instead of a decimated copy.
 - Comparison of two curves (correlation, NRMSE, differences, delay): records with more than 50,000 points are compared at every sample instead of one in N. Shorter records keep the same numbers.
+- Pulse trend: folders left with a single pulse are only joined into one sequence when their pulse indices are all different. Experiments cut to one pulse by the standardization no longer give a false trend, and a warning tells how many files were left out.
+- Comparison of two currents: the V²/R energy in joules gives way to the integral of i² (`ring_integral_i2_a2s`, in A²·s). The percent change and the shift score are the same.
 
 ### New options (defaults keep the former results)
 

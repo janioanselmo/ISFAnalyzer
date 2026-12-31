@@ -84,6 +84,20 @@ def test_clipped_file_is_reported(app):
     assert any("T0000CH2.isf" in m.value and "no limite" in m.value for m in app.markdown)
 
 
+def test_files_left_out_by_the_standardization_are_reported(app):
+    def left_out():
+        return [w.value for w in app.warning if "ficaram fora da análise" in w.value]
+
+    assert left_out() == []
+    file = (isf_bytes(ringing(300)), "application/octet-stream")
+    names = ["A/T0000CH1.isf", "A/T0001CH1.isf", "A/T0002CH1.isf", "B/T0000CH1.isf"]
+    app.file_uploader[0].set_value([(name, *file) for name in names]).run()
+    assert "2 de 4 arquivos" in left_out()[0]
+    next(c for c in app.checkbox if c.label.startswith("Padronizar")).uncheck().run()
+    assert not app.exception
+    assert left_out() == []
+
+
 def test_ringing_warning_goes_away_when_the_window_starts_at_the_peak(app):
     def rise_warnings():
         return [w.value for w in app.warning if "antes do maior pico" in w.value]

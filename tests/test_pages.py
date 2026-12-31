@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from streamlit.testing.v1 import AppTest
 
 
@@ -114,6 +115,22 @@ def test_metrics_csv_expires_with_parameters_and_files():
     app.session_state["files"] = [("T0000CH1.isf", 3.0)]
     app.run()
     assert "Baixar métricas gerais em CSV" not in downloads(app)
+
+
+def test_two_currents_are_compared_without_resistive_energy():
+    app = run(comparison_app)
+    energy = {}
+    for kind, metric in [("Tensão × Tensão", "ring_energy_resistive_j"), ("Corrente × Corrente", "ring_integral_i2_a2s")]:
+        app.selectbox(key="comparison_kind_v040").select(kind).run()
+        assert not app.exception
+        table = next(d.value for d in app.dataframe if "delta_percent" in d.value).set_index("metrica")
+        assert ("ring_energy_resistive_j" in table.index) == (kind == "Tensão × Tensão")
+        energy[kind] = table.loc[metric]
+        assert next(m.value for m in app.metric if m.label == "Δ energia") != "—"
+    volts, amperes = energy.values()  # Mesmos números nos dois canais, 50 Ω
+    assert amperes["before"] == pytest.approx(50 * volts["before"])
+    assert amperes["after"] == pytest.approx(50 * volts["after"])
+    assert amperes["delta_percent"] == pytest.approx(volts["delta_percent"])
 
 
 def test_comparison_page_shows_one_trend_per_folder():

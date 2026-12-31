@@ -30,8 +30,8 @@ A versão `v0.5.4` mantém a arquitetura modular e ajusta a visualização da en
 - Métricas de deslocamento de ressonância, similaridade e decaimento.
 - Análise de potência para pares tensão/corrente com seletor restrito a CH1=tensão e CH2=corrente. Trocar a tensão traz a corrente do mesmo pulso e da mesma pasta; pares de pulsos ou pastas diferentes geram aviso, e só o intervalo de tempo comum aos dois canais entra na energia. É possível remover o offset de V e I e integrar só um trecho; a energia com e sem offset aparece sempre.
 - Estatísticas de sequência para decaimento médio de tensão e acréscimo médio de corrente, calculadas por pasta.
-- Padronização opcional de séries por pasta, mantendo os primeiros N `TXXXX` comuns quando uma pasta tem mais aquisições que outra.
-- Exportação e inspeção de metadados/cabeçalho bruto dos arquivos. Energia resistiva (V²/R) e campo elétrico ficam vazios nas tabelas de canais de corrente.
+- Padronização opcional de séries por pasta, mantendo os primeiros N `TXXXX` comuns quando uma pasta tem mais aquisições que outra; um aviso diz quantos arquivos ficaram de fora.
+- Exportação e inspeção de metadados/cabeçalho bruto dos arquivos. Energia resistiva (V²/R) e campo elétrico ficam vazios nas tabelas de canais de corrente; na comparação de duas correntes, aparece a integral de i² (A²·s).
 - Paleta fixa por ordem de curva para manter consistência visual entre abas.
 
 ### Estrutura
@@ -155,8 +155,8 @@ Version `v0.5.4` keeps the modular architecture and adjusts the envelope display
 - Resonance shift, similarity, and decay metrics.
 - Power analysis for voltage/current pairs with selectors restricted to CH1=voltage and CH2=current. Changing the voltage brings the current of the same pulse and folder; pairs from different pulses or folders raise a warning, and only the time interval shared by both channels counts toward energy. The V and I offset can be removed and a single stretch integrated; the energy with and without offset is always shown.
 - Pulse-sequence statistics for mean voltage-amplitude decay and mean current-amplitude increase, computed per folder.
-- Optional per-folder sequence standardization, keeping the first common `TXXXX` acquisitions when one folder has more captures than another.
-- Export plus metadata/raw-header inspection. Resistive energy (V²/R) and electric field are left empty in the tables for current channels.
+- Optional per-folder sequence standardization, keeping the first common `TXXXX` acquisitions when one folder has more captures than another; a warning tells how many files were left out.
+- Export plus metadata/raw-header inspection. Resistive energy (V²/R) and electric field are left empty in the tables for current channels; the comparison of two currents shows the integral of i² (A²·s).
 - Fixed curve color order across tabs for visual consistency.
 
 ### Structure
